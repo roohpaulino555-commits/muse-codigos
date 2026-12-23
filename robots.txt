@@ -4,4 +4,9 @@ Disallow: /?p=admin
 Disallow: /data/
 Disallow: /config.php
 
-Sitemap: https://muse-codigos.hostingersite.com/sitemap.xml
+Sitemap: https://seasoned-cornflowerblue-opossum-11.hostingersite.com/sitemap.xml
+
+
+
+
+
