@@ -118,7 +118,8 @@ function char_svg(string $seed, int $size = 84): string {
 }
 
 function mp_create_checkout(array $plan, string $codeText): ?string {
-    $token = cfg()['mp_access_token'];
+    $token = cfg()['mp_access_token']; 
+    if ($token === '') { try { $token = setting('mp_token'); } catch (Throwable $e) { $token = ''; } }
     if ($token === '') return null;
     $body = [
         'items' => [['title' => 'Divulgacao de codigo Muse - ' . plan_label($plan), 'quantity' => 1, 'unit_price' => (float)$plan['price'], 'currency_id' => 'BRL']],
