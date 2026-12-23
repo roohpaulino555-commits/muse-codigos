@@ -55,7 +55,7 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS plans (id $ai, name TEXT NOT NULL, price REAL NOT NULL, duration_value INTEGER NOT NULL, duration_unit TEXT NOT NULL DEFAULT 'days', active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS codes (id $ai, code TEXT UNIQUE NOT NULL, source TEXT NOT NULL DEFAULT 'seed', plan_id INTEGER DEFAULT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT DEFAULT NULL, votes_ok INTEGER NOT NULL DEFAULT 0, votes_bad INTEGER NOT NULL DEFAULT 0, char_variant INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, pinned_at TEXT DEFAULT NULL, char_file TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS votes (id $ai, code_id INTEGER NOT NULL, vote TEXT NOT NULL, voter_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, pix_qr TEXT DEFAULT '', pix_copy TEXT DEFAULT '', pix_expires TEXT DEFAULT NULL, access_token TEXT DEFAULT '', payer_email TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', mp_order_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, pix_qr TEXT DEFAULT '', pix_copy TEXT DEFAULT '', pix_expires TEXT DEFAULT NULL, access_token TEXT DEFAULT '', payer_email TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
     ensure_columns($pdo);
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT DEFAULT NULL)");
@@ -95,6 +95,8 @@ function ensure_columns(PDO $pdo): void {
     $add('payments', 'pix_expires', "TEXT DEFAULT NULL");
     $add('payments', 'access_token', "TEXT DEFAULT ''");
     $add('payments', 'payer_email', "TEXT DEFAULT ''");
+    // Pedido 112 (Checkout Transparente via Orders API): id da order do MP.
+    $add('payments', 'mp_order_id', "TEXT DEFAULT ''");
 }
 
 function seed_defaults(PDO $pdo): void {
@@ -280,41 +282,112 @@ function mp_token(): string {
 // redirecionamento pra tela de terceiro pro comprador. O Pix nasce na
 // hora (QR Code + copia e cola) via API, a confirmacao chega pelo
 // webhook e pela consulta de status, e o codigo ativa sozinho.
+//
+// Pedido 112 — CHECKOUT TRANSPARENTE VIA ORDERS API (complemento do 110,
+// pesquisa confirmada na documentacao do Mercado Pago em 2026-12-23):
+// o "checkout invisivel" e o Checkout Transparente. No Brasil ele e
+// servido pela Orders API: POST /v1/orders (type=online,
+// processing_mode=automatic) com payment_method id=pix /
+// type=bank_transfer devolve o QR Code (qr_code_base64) e o copia e
+// cola (qr_code) em transactions.payments[0].payment_method, que a
+// pagina de pagamento DO SITE exibe. Pago = order com
+// status=processed e status_detail=accredited (GET /v1/orders/{id}).
+// A Orders API NAO aceita notification_url no corpo: a confirmacao
+// chega pelo webhook configurado na aplicacao do Mercado Pago
+// (topico "order") apontando pra webhook.php deste site, e a pagina
+// de pagamento tambem consulta o status sozinha (mp_check_payment).
+// Requisitos de producao: Access Token de PRODUCAO no config (o do
+// pedido 108) e CHAVE PIX cadastrada na conta do Mercado Pago — sem
+// chave Pix a API recusa a order e o erro fica gravado em
+// mp_last_error pro admin, com o passo exato pro dono resolver.
 function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $payerEmail): ?array {
     $token = mp_token();
     if ($token === '') { $GLOBALS['mp_last_error'] = 'credencial de pagamento nao configurada no servidor'; return null; }
     $pinPrice = $pinTop ? pin_top_price() : 0.0;
     $total = round((float)$plan['price'] + $pinPrice, 2);
+    $totalStr = number_format($total, 2, '.', '');
     $tz = new DateTimeZone('America/Fortaleza');
     $exp = (new DateTime('+30 minutes', $tz))->format('Y-m-d\TH:i:s.vP');
     $body = [
-        'transaction_amount' => $total,
+        'type' => 'online',
+        'processing_mode' => 'automatic',
+        'total_amount' => $totalStr,
+        // Orders API: external_reference so aceita letras, numeros, "-" e "_".
+        'external_reference' => $codeText . '-' . (int)$plan['id'] . '-' . ($pinTop ? '1' : '0'),
         'description' => 'Divulgacao de codigo Muse - ' . plan_label($plan) . ($pinTop ? ' + Fixar no topo' : ''),
-        'payment_method_id' => 'pix',
-        'external_reference' => $codeText . '|' . $plan['id'] . '|' . ($pinTop ? '1' : '0'),
-        'notification_url' => site_url() . '/webhook.php',
-        'date_of_expiration' => $exp,
         'payer' => ['email' => $payerEmail, 'first_name' => 'Cliente'],
+        'transactions' => ['payments' => [[
+            'amount' => $totalStr,
+            'payment_method' => ['id' => 'pix', 'type' => 'bank_transfer', 'expiration_time' => 'PT30M'],
+        ]]],
     ];
-    $ch = curl_init('https://api.mercadopago.com/v1/payments');
+    $ch = curl_init('https://api.mercadopago.com/v1/orders');
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 30,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'X-Idempotency-Key: ' . bin2hex(random_bytes(16))],
         CURLOPT_POSTFIELDS => json_encode($body)]);
     $res = curl_exec($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $curlErr = curl_error($ch); curl_close($ch);
     $j = json_decode((string)$res, true);
-    $td = $j['point_of_interaction']['transaction_data'] ?? null;
-    if (!isset($j['id']) || !$td || empty($td['qr_code'])) {
-        // Diagnostico (pedido 110): guarda o motivo real da recusa pra
-        // pagina mostrar e o admin conferir — sem expor credencial.
-        $det = $curlErr !== '' ? $curlErr : ('HTTP ' . $httpCode . ' ' . (string)($j['message'] ?? '') . ' ' . json_encode($j['cause'] ?? $j['error'] ?? ''));
-        $GLOBALS['mp_last_error'] = trim($det);
-        try { set_setting('mp_last_error', substr(trim($det), 0, 400)); } catch (Throwable $e) {}
+    $txPay = $j['transactions']['payments'][0] ?? null;
+    $pm = is_array($txPay) ? ($txPay['payment_method'] ?? null) : null;
+    if (!isset($j['id']) || !is_array($pm) || empty($pm['qr_code'])) {
+        // Diagnostico (pedidos 110/112): guarda o motivo real da recusa
+        // pra pagina mostrar e o admin conferir — sem expor credencial.
+        $errTxt = '';
+        if (isset($j['errors']) && is_array($j['errors'])) {
+            $parts = [];
+            foreach ($j['errors'] as $e) $parts[] = (string)($e['code'] ?? '') . ': ' . (string)($e['message'] ?? '');
+            $errTxt = implode(' | ', $parts);
+        }
+        $det = $curlErr !== '' ? $curlErr : ('HTTP ' . $httpCode . ' ' . (string)($j['message'] ?? $j['error'] ?? '') . ' ' . $errTxt);
+        $det = trim((string)preg_replace('/\s+/', ' ', $det));
+        // Sem chave Pix na conta, a Orders API recusa o Pix: o passo
+        // exato pro dono e cadastrar uma chave Pix na conta do
+        // Mercado Pago (app/site do MP > Pix > Minhas chaves).
+        if (stripos($det, 'pix') !== false && (stripos($det, 'key') !== false || stripos($det, 'chave') !== false || stripos($det, 'not found') !== false || stripos($det, 'collector') !== false)) {
+            $det .= ' | ACAO DO DONO: cadastrar uma CHAVE PIX na conta do Mercado Pago (app do Mercado Pago > Pix > Minhas chaves > Cadastrar chave) e tentar de novo.';
+        }
+        $GLOBALS['mp_last_error'] = $det;
+        try { set_setting('mp_last_error', substr($det, 0, 400)); } catch (Throwable $e) {}
         return null;
     }
     $access = bin2hex(random_bytes(16));
-    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_payment_id, pin_top, pin_price, pix_qr, pix_copy, pix_expires, access_token, payer_email) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
-    $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), (string)$j['id'], $pinTop ? 1 : 0, $pinPrice, (string)($td['qr_code_base64'] ?? ''), (string)$td['qr_code'], $exp, $access, $payerEmail]);
-    return ['id' => (int)db()->lastInsertId(), 'token' => $access, 'qr' => (string)($td['qr_code_base64'] ?? ''), 'copy' => (string)$td['qr_code'], 'amount' => $total, 'expires' => $exp];
+    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_payment_id, mp_order_id, pin_top, pin_price, pix_qr, pix_copy, pix_expires, access_token, payer_email) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), (string)($txPay['id'] ?? ''), (string)$j['id'], $pinTop ? 1 : 0, $pinPrice, (string)($pm['qr_code_base64'] ?? ''), (string)$pm['qr_code'], $exp, $access, $payerEmail]);
+    return ['id' => (int)db()->lastInsertId(), 'token' => $access, 'qr' => (string)($pm['qr_code_base64'] ?? ''), 'copy' => (string)$pm['qr_code'], 'amount' => $total, 'expires' => $exp];
+}
+
+function mp_fetch_order(string $orderId): ?array {
+    $token = mp_token();
+    if ($token === '' || $orderId === '') return null;
+    $ch = curl_init('https://api.mercadopago.com/v1/orders/' . urlencode($orderId));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token]]);
+    $res = curl_exec($ch); curl_close($ch);
+    $j = json_decode((string)$res, true);
+    return is_array($j) && isset($j['status']) ? $j : null;
+}
+
+// Order paga no Checkout Transparente: status=processed +
+// status_detail=accredited. Devolve o valor pago pra conferencia.
+function mp_order_paid_amount(array $order): float {
+    if (isset($order['total_paid_amount']) && (float)$order['total_paid_amount'] > 0) return (float)$order['total_paid_amount'];
+    $p = $order['transactions']['payments'][0] ?? null;
+    if (is_array($p) && isset($p['paid_amount'])) return (float)$p['paid_amount'];
+    return (float)($order['total_amount'] ?? 0);
+}
+function mp_order_is_paid(array $order): bool {
+    return (string)($order['status'] ?? '') === 'processed' && (string)($order['status_detail'] ?? '') === 'accredited';
+}
+// Converte a order confirmada pro formato que mp_activate_order ja
+// confere (status/valor) e ativa — uma ativacao so, idempotente.
+function mp_activate_from_order(array $localOrder, array $mpOrder): string {
+    if (!mp_order_is_paid($mpOrder)) return 'not_approved';
+    $payTx = $mpOrder['transactions']['payments'][0] ?? [];
+    $pay = [
+        'status' => 'approved',
+        'transaction_amount' => mp_order_paid_amount($mpOrder),
+        'id' => (string)($payTx['id'] ?? ($localOrder['mp_payment_id'] ?? '')),
+    ];
+    return mp_activate_order($localOrder, $pay);
 }
 
 
@@ -363,8 +436,24 @@ function mp_activate_order(array $order, array $pay): string {
 
 // Consulta o status real do pagamento e ativa se ja foi aprovado.
 // Usado pela pagina de pagamento (polling) como reforco do webhook.
+// Pedido 112: pedidos novos sao Orders API (mp_order_id); pedidos
+// antigos da API /v1/payments seguem pelo caminho legado.
 function mp_check_payment(array $order): string {
     if (($order['status'] ?? '') === 'approved') return 'approved';
+    if (!empty($order['mp_order_id'])) {
+        $ord = mp_fetch_order((string)$order['mp_order_id']);
+        if ($ord === null) return (string)($order['status'] ?? 'pending');
+        if (mp_order_is_paid($ord)) {
+            return mp_activate_from_order($order, $ord) === 'ok' ? 'approved' : (string)$order['status'];
+        }
+        $ost = (string)($ord['status'] ?? '');
+        if (in_array($ost, ['canceled', 'cancelled', 'expired', 'refunded'], true)) {
+            $local = $ost === 'expired' ? 'cancelled' : $ost;
+            db()->prepare("UPDATE payments SET status=? WHERE id=? AND status='pending'")->execute([$local, (int)$order['id']]);
+            return $local;
+        }
+        return 'pending';
+    }
     $pay = mp_fetch_payment((string)($order['mp_payment_id'] ?? ''));
     if ($pay === null) return (string)($order['status'] ?? 'pending');
     if (($pay['status'] ?? '') === 'approved') {
