@@ -114,3 +114,16 @@ footer{text-align:center;padding:28px 16px;color:#5a748f;font-size:14px}
 .migalha{font-size:13px;color:#5a748f;margin:4px 0 10px}
 .migalha a{color:#0b6bcb}
 .destaque-personagem img,.personagem-img.destaque-img{height:auto}
+
+/* Pedido 104: trava dura de tamanho de TODOS os icones do admin (nunca gigantes) */
+.adm-main svg{flex:none;max-width:100%}
+.adm-logo{display:flex;align-items:center;flex:none}
+.adm-logo img{height:52px!important;max-height:52px;width:auto!important;max-width:46vw;object-fit:contain}
+.adm-icone-btn{width:46px!important;height:46px!important;flex:0 0 46px;overflow:hidden}
+.adm-icone-btn svg{width:24px!important;height:24px!important;flex:0 0 24px}
+.adm-aba svg{width:26px!important;height:26px!important}
+.adm-h-ico svg{width:24px!important;height:24px!important}
+.adm-ico{width:48px!important;height:48px!important;flex:0 0 48px;overflow:hidden}
+.adm-ico svg{width:26px!important;height:26px!important}
+.adm-rapidos a svg{width:28px!important;height:28px!important}
+.adm-wave{height:34px!important;max-height:34px}
