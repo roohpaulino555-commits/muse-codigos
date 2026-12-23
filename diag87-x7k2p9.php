@@ -1,10 +1,11 @@
 <?php
+declare(strict_types=1);
 // Diagnostico TEMPORARIO do pedido 87 (bug: preco do plano nao salva).
 // Remover logo apos o uso. Protegido por chave; sem a chave, 403.
 if (($_GET['k'] ?? '') !== 'mc87diag') { http_response_code(403); exit; }
-declare(strict_types=1);
 require __DIR__ . '/lib.php';
 header('Content-Type: text/plain; charset=utf-8');
+try {
 $out = [];
 $out[] = 'dir=' . __DIR__;
 $out[] = 'php=' . PHP_VERSION;
@@ -39,8 +40,8 @@ if ($step === 'write') {
     $out[] = 'wrote_diag87_id=' . $pdo->lastInsertId();
 }
 if ($step === 'update') {
-    $n = $pdo->prepare("UPDATE plans SET price=88.88 WHERE name='DIAG87'")->execute() ? $pdo->query("SELECT price FROM plans WHERE name='DIAG87'")->fetchColumn() : 'exec-fail';
-    $out[] = 'diag87_price_after_update_same_request=' . var_export($n, true);
+    $pdo->prepare("UPDATE plans SET price=88.88 WHERE name='DIAG87'")->execute();
+    $out[] = 'diag87_price_after_update_same_request=' . var_export($pdo->query("SELECT price FROM plans WHERE name='DIAG87'")->fetchColumn(), true);
 }
 if ($step === 'clean') {
     $pdo->prepare("DELETE FROM plans WHERE name='DIAG87'")->execute();
@@ -51,3 +52,6 @@ if ($step === 'read' || $step === 'write' || $step === 'update') {
     $out[] = 'diag87_row=' . json_encode($r);
 }
 echo implode("\n", $out) . "\n";
+} catch (Throwable $e) {
+    echo 'DIAG_ERROR: ' . $e->getMessage() . "\n";
+}
