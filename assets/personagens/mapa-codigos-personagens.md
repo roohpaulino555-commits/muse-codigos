@@ -26,6 +26,15 @@ Cada código da lista inicial tem um personagem próprio (variação do bonequin
 | 20 | YX3DGP | personagem-20.webp | Lavanda segurando caixa de presente com laço |
 | 21 | YX6RQ3 | personagem-21.webp | Dourado champanhe erguendo troféu dourado |
 
+Pool de personagens novos (pedido 84, gerados em 2026-12-23, conferidos visualmente) — atribuídos um a um, só ao código novo, quando o pagamento confirma (`assign_new_character` grava o arquivo em `codes.char_file`):
+
+| # | Arquivo | Variação (cor + acessório/pose) |
+|---|---------|----------------------------------|
+| 22 | personagem-22.webp | Azul-petróleo com chapéu de explorador bege, segurando mapa enrolado |
+| 23 | personagem-23.webp | Rosa bebê com tiara de estrela prateada, segurando balão de coração |
+| 24 | personagem-24.webp | Verde-oliva com boné laranja virado pra trás, andando de skate |
+| 25 | personagem-25.webp | Roxo berinjela com capa vermelha de super-herói, voando de punho erguido |
+
 Observações:
 - Nenhuma combinação cor + acessório se repete entre os 21.
 - Os personagens 01–04 foram gerados primeiro (nesta conversa) e só renomeados pra cá; os 05–21 foram gerados nesta leva, um por código, todos conferidos visualmente contra esta tabela.
