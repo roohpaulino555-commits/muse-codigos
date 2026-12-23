@@ -36,7 +36,7 @@ function foot_html(): void {
         . '<script>function copiar(el,txt){navigator.clipboard.writeText(txt).then(function(){var o=el.textContent;el.textContent="Copiado!";el.classList.add("ok");setTimeout(function(){el.textContent=o;el.classList.remove("ok")},1800);});}</script></body></html>';
 }
 function code_card(array $c): string {
-    $s = '<article class="card-codigo"><div class="card-personagem">' . char_img((string)$c['code'], (int)($c['char_variant'] ?? 0)) . '</div>'
+    $s = '<article class="card-codigo"><div class="card-personagem">' . char_img_row($c) . '</div>'
         . '<div class="codigo-txt">' . h($c['code']) . '</div>'
         . '<button class="btn-copiar" onclick="copiar(this,\'' . h($c['code']) . '\')">Copiar código</button>'
         . '<form method="post" action="?p=votar" class="votos"><input type="hidden" name="id" value="' . (int)$c['id'] . '">'
@@ -90,7 +90,23 @@ if ($p === 'home') {
         echo '</section>';
         if (count($banners) > 1) echo '<script>(function(){var c=document.getElementById("carrossel"),t=c.querySelector(".carrossel-trilha"),s=c.querySelectorAll(".carrossel-slide"),d=c.querySelectorAll(".bolinha"),i=0,tm;function go(n){i=(n+s.length)%s.length;t.style.transform="translateX(-"+(i*100)+"%)";d.forEach(function(b,k){b.classList.toggle("ativa",k===i)});}function auto(){clearInterval(tm);tm=setInterval(function(){go(i+1)},5000);}d.forEach(function(b){b.addEventListener("click",function(){go(+b.dataset.slide);auto();});});var x0=null;c.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;},{passive:true});c.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)go(i+(dx<0?1:-1));x0=null;auto();},{passive:true});auto();})();</script>';
     }
-    echo '<section class="destaque"><div class="destaque-personagem">' . char_destaque_img(120) . '</div><div class="destaque-info"><span class="selo-dourado">Código em destaque</span><div class="codigo-destaque">' . h(featured_code()) . '</div><button class="btn-copiar grande" onclick="copiar(this,\'' . h(featured_code()) . '\')">Copiar código</button></div></section>';
+    // Carrossel infinito de destaque (pedido 84): o PRIMEIRO slide e SEMPRE
+    // o codigo do dono; depois passam, em loop, os codigos de quem pagou o
+    // extra "Fixar no topo". Cada slide tem personagem, codigo e copiar.
+    $pinSlides = pinned_codes();
+    echo '<section class="destaque-carrossel" id="destaqueCarrossel" aria-label="Códigos em destaque"><div class="destaque-trilha">';
+    echo '<div class="destaque-slide"><div class="destaque"><div class="destaque-personagem">' . char_destaque_img(120) . '</div><div class="destaque-info"><span class="selo-dourado">Código em destaque</span><div class="codigo-destaque">' . h(featured_code()) . '</div><button class="btn-copiar grande" onclick="copiar(this,\'' . h(featured_code()) . '\')">Copiar código</button></div></div></div>';
+    foreach ($pinSlides as $pc) {
+        echo '<div class="destaque-slide"><div class="destaque"><div class="destaque-personagem">' . char_img_row($pc, 120) . '</div><div class="destaque-info"><span class="selo-dourado">Fixado no topo</span><div class="codigo-destaque">' . h($pc['code']) . '</div><button class="btn-copiar grande" onclick="copiar(this,\'' . h($pc['code']) . '\')">Copiar código</button></div></div></div>';
+    }
+    echo '</div>';
+    if ($pinSlides) {
+        echo '<div class="carrossel-bolinhas destaque-bolinhas">';
+        for ($i = 0, $n = count($pinSlides) + 1; $i < $n; $i++) echo '<button type="button" class="bolinha' . ($i === 0 ? ' ativa' : '') . '" data-dslide="' . $i . '" aria-label="Destaque ' . ($i + 1) . '"></button>';
+        echo '</div>';
+        echo '<script>(function(){var c=document.getElementById("destaqueCarrossel"),t=c.querySelector(".destaque-trilha"),s=c.querySelectorAll(".destaque-slide"),d=c.querySelectorAll(".bolinha"),i=0,tm;var clone=s[0].cloneNode(true);t.appendChild(clone);var total=s.length;function go(n,anim){i=n;if(i>total)i=0;if(i<0)i=total-1;t.style.transition=anim===false?"none":"transform .55s ease";t.style.transform="translateX(-"+(i*100)+"%)";var act=i%total;d.forEach(function(b,k){b.classList.toggle("ativa",k===act)});if(i===total){setTimeout(function(){go(0,false)},580);}}function auto(){clearInterval(tm);tm=setInterval(function(){go(i+1)},4000);}d.forEach(function(b){b.addEventListener("click",function(){go(+b.dataset.dslide);auto();});});var x0=null;c.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;},{passive:true});c.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)go(i+(dx<0?1:-1));x0=null;auto();},{passive:true});auto();})();</script>';
+    }
+    echo '</section>';
     echo '<div class="cta-divulgue"><a class="btn-divulgue" href="' . $base . '/?p=divulgue">Divulgue seu link aqui</a><p>Tem um código sobrando? Coloque ele na lista e ajude mais gente a ganhar tokens.</p></div>';
     echo '<section class="regras"><h2>Antes de resgatar: a regra das 48 horas</h2><p><strong>Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.</strong></p><p>Como resgatar — no app do Muse: <strong>Configurações &gt; Resgatar código de convite</strong>. Em muse.ai: <strong>Configurações &gt; Geral &gt; Uso &gt; Resgatar código</strong>.</p><p>O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido. Cada código tem limite de resgates (cerca de 20 a 30), então se um não funcionar, tente o próximo da lista.</p></section>';
     echo '<section id="lista"><h2>Códigos de convite do Muse</h2><p class="mini">Lista atualizada pela comunidade: vote em “Funcionando” ou “Não está funcionando” pra manter tudo certo. Código muito votado como não funcionando sai da lista.</p><div class="grade">';
@@ -123,7 +139,7 @@ if ($p === 'divulgue') {
             $st->execute([$codeText]);
             if ((int)$st->fetchColumn() > 0) $msg = 'Esse código já está no ar.';
             else {
-                $url = mp_create_checkout($plan, $codeText);
+                $url = mp_create_checkout($plan, $codeText, !empty($_POST['fixar_topo']));
                 if ($url) { header('Location: ' . $url); exit; }
                 $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.';
             }
@@ -131,7 +147,7 @@ if ($p === 'divulgue') {
     }
     head_html('Divulgue seu código do Muse | Muse Códigos', 'Divulgue seu código de convite do Muse: escolha o plano, pague no Mercado Pago e seu código entra no ar sozinho pelo tempo do plano.', '/?p=divulgue');
     echo '<section class="hero"><h1>Divulgue seu código do Muse</h1><p class="sub">Seu código aparece na lista com personagem próprio, botão de copiar e votos da comunidade.</p></section>';
-    echo '<section class="beneficios"><h2>Por que divulgar aqui?</h2><ul><li>Seu código na frente de quem acabou de baixar o Muse e está dentro das 48 horas.</li><li>Personagem exclusivo gerado pro seu código, botão de copiar com um clique.</li><li>Entra no ar sozinho quando o pagamento confirma e sai sozinho quando o plano vence. Sem comprovante, sem espera.</li></ul></section>';
+    echo '<section class="beneficios"><h2>Por que divulgar aqui?</h2><ul><li>Seu código na frente de quem acabou de baixar o Muse e está dentro das 48 horas.</li><li>Personagem exclusivo gerado pro seu código, botão de copiar com um clique.</li><li>Entra no ar sozinho quando o pagamento confirma e sai sozinho quando o plano vence. Sem comprovante, sem espera.</li><li>Quer aparecer ainda mais? Com o extra <strong>Fixar no topo</strong>, seu código gira no carrossel de destaque da página inicial.</li></ul></section>';
     if (isset($_GET['ok'])) echo '<p class="aviso-ok">Pagamento recebido! Assim que o Mercado Pago confirmar, seu código entra no ar sozinho.</p>';
     if ($msg !== '') echo '<p class="aviso-erro">' . h($msg) . '</p>';
     echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><h2>Escolha o plano</h2><div class="grade">';
@@ -140,9 +156,13 @@ if ($p === 'divulgue') {
         // duracao uma vez so: comparacao normalizada (trim/caixa/espacos) e tambem quando o nome apenas contem a duracao
         $nomeNorm = preg_replace('/\s+/', ' ', mb_strtolower(trim((string)$pl['name'])));
         $spanDur = (strpos($nomeNorm, mb_strtolower(plan_label($pl))) !== false) ? '' : '<span>' . h($durTxt) . '</span>';
-        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong>' . $spanDur . '<span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
+        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" data-price="' . number_format((float)$pl['price'], 2, '.', '') . '" required><strong>' . h($pl['name']) . '</strong>' . $spanDur . '<span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
     }
-    echo '</div><button class="btn-divulgue" type="submit">Pagar no Mercado Pago e divulgar</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p></form>';
+    $pinPrice = pin_top_price();
+    echo '</div><h2>Extra (opcional)</h2><label class="card-extra"><input type="checkbox" name="fixar_topo" id="fixarTopo" value="1" data-pin="' . number_format($pinPrice, 2, '.', '') . '"><span class="extra-txt"><strong>FIXAR NO TOPO</strong><span>Seu código entra no carrossel de destaque no topo da página inicial, passando em loop logo depois do código em destaque — muito mais gente vê e copia.</span></span><span class="preco">+ R$ ' . number_format($pinPrice, 2, ',', '.') . '</span></label>'
+        . '<p class="total-linha">Total: <strong id="totalValor">escolha um plano</strong></p>'
+        . '<button class="btn-divulgue" type="submit">DIVULGAR LINK AGORA</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p>'
+        . '<script>(function(){var radios=document.querySelectorAll("input[name=plano]"),pin=document.getElementById("fixarTopo"),tot=document.getElementById("totalValor");function fmt(v){return "R$ "+v.toFixed(2).replace(".",",");}function upd(){var p=0;radios.forEach(function(r){if(r.checked)p=parseFloat(r.dataset.price||"0");});if(!p){tot.textContent="escolha um plano";return;}var t=p+(pin&&pin.checked?parseFloat(pin.dataset.pin||"0"):0);tot.textContent=fmt(t)+(pin&&pin.checked?" (plano + fixar no topo)":"");}radios.forEach(function(r){r.addEventListener("change",upd);});if(pin)pin.addEventListener("change",upd);upd();})();</script></form>';
     foot_html(); exit;
 }
 
@@ -257,6 +277,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = $_POST['act'] ?? '';
         if ($act === 'featured') set_setting('featured_code', strtoupper(trim($_POST['featured'] ?? featured_code())));
+        if ($act === 'pin_price') { $pv = (float)str_replace(',', '.', $_POST['pin_price'] ?? '10'); if ($pv > 0) set_setting('pin_top_price', number_format($pv, 2, '.', '')); }
         if ($act === 'plan_save') {
             $id = (int)($_POST['id'] ?? 0);
             $nm = trim($_POST['name'] ?? 'Plano'); $pr = (float)str_replace(',', '.', $_POST['price'] ?? '0');
@@ -313,6 +334,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     echo '<section class="admin-box largo"><div class="admin-topo"><h1>Admin do Muse Códigos</h1><a href="?p=admin&sair=1">Sair</a></div>';
     echo '<p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong></p>';
     echo '<h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form>';
+    echo '<h2>Extra: Fixar no topo</h2><p class="mini">Valor do extra cobrado junto com o plano quando a pessoa marca “Fixar no topo” na página Divulgue. O código dela entra no carrossel de destaque da inicial, depois do seu.</p><form method="post" class="plan-edit"><input type="hidden" name="act" value="pin_price"><label>R$ <input name="pin_price" value="' . number_format(pin_top_price(), 2, '.', '') . '" size="6"></label><button type="submit">Salvar valor do extra</button></form>';
     echo '<h2>Banners do carrossel da inicial</h2><p class="mini">O carrossel fica no topo da página inicial, no lugar do título antigo. Banner ativo aparece no ar; use as setas pra ordenar.</p>';
     echo '<form method="post" enctype="multipart/form-data" class="plan-edit"><input type="hidden" name="act" value="banner_upload"><input type="file" name="banner" accept="image/webp,image/jpeg,image/png,image/gif" required><input name="link" placeholder="Link opcional (https://...)"><button type="submit">Enviar banner novo</button></form>';
     foreach (all_banners() as $b) {
@@ -330,7 +352,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     }
     echo '<form method="post" class="plan-edit"><input type="hidden" name="act" value="plan_save"><input type="hidden" name="id" value="0"><input name="name" placeholder="Novo plano" required><input name="price" placeholder="0.00" size="6" required><input name="duration_value" type="number" min="1" value="1" size="4"><select name="duration_unit"><option value="days">dias</option><option value="hours">horas</option></select><label><input type="checkbox" name="active" checked> ativo</label><button type="submit">Criar plano</button></form>';
     echo '<h2>Códigos ativos (' . count($ativos) . ')</h2><div class="admin-lista">';
-    foreach ($ativos as $c) echo '<div class="admin-item"><strong>' . h($c['code']) . '</strong> <span>' . h($c['source']) . ($c['expires_at'] ? ' · vence ' . h($c['expires_at']) : '') . ' · ok ' . (int)$c['votes_ok'] . ' / não ' . (int)$c['votes_bad'] . '</span><form method="post"><input type="hidden" name="act" value="code_hide"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit">Tirar do ar</button></form></div>';
+    foreach ($ativos as $c) echo '<div class="admin-item"><strong>' . h($c['code']) . '</strong> <span>' . h($c['source']) . (!empty($c['pinned']) ? ' · <strong>fixado no topo</strong>' : '') . ($c['expires_at'] ? ' · vence ' . h($c['expires_at']) : '') . ' · ok ' . (int)$c['votes_ok'] . ' / não ' . (int)$c['votes_bad'] . '</span><form method="post"><input type="hidden" name="act" value="code_hide"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit">Tirar do ar</button></form></div>';
     echo '</div><h2>Códigos vencidos / fora da lista</h2><div class="admin-lista">';
     foreach ($outros as $c) echo '<div class="admin-item"><strong>' . h($c['code']) . '</strong> <span>' . h($c['status']) . '</span><form method="post"><input type="hidden" name="act" value="code_show"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit">Voltar ao ar</button></form></div>';
     echo '</div></section>';

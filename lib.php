@@ -26,14 +26,40 @@ function db(): PDO {
     $ai = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? 'INT PRIMARY KEY AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $pdo->exec("CREATE TABLE IF NOT EXISTS settings (skey TEXT PRIMARY KEY, svalue TEXT NOT NULL DEFAULT '')");
     $pdo->exec("CREATE TABLE IF NOT EXISTS plans (id $ai, name TEXT NOT NULL, price REAL NOT NULL, duration_value INTEGER NOT NULL, duration_unit TEXT NOT NULL DEFAULT 'days', active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS codes (id $ai, code TEXT UNIQUE NOT NULL, source TEXT NOT NULL DEFAULT 'seed', plan_id INTEGER DEFAULT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT DEFAULT NULL, votes_ok INTEGER NOT NULL DEFAULT 0, votes_bad INTEGER NOT NULL DEFAULT 0, char_variant INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS codes (id $ai, code TEXT UNIQUE NOT NULL, source TEXT NOT NULL DEFAULT 'seed', plan_id INTEGER DEFAULT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT DEFAULT NULL, votes_ok INTEGER NOT NULL DEFAULT 0, votes_bad INTEGER NOT NULL DEFAULT 0, char_variant INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, pinned_at TEXT DEFAULT NULL, char_file TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS votes (id $ai, code_id INTEGER NOT NULL, vote TEXT NOT NULL, voter_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
+    ensure_columns($pdo);
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS banners (id $ai, image TEXT NOT NULL, link TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     seed_banners($pdo);
     seed_defaults($pdo);
+    backfill_char_files($pdo);
     return $pdo;
+}
+
+// Bancos ja no ar (criados antes do pedido 84) ganham as colunas novas sem
+// perder nada: codes.pinned/pinned_at/char_file e payments.pin_top/pin_price.
+function ensure_columns(PDO $pdo): void {
+    $isMysql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    $cols = function (string $table) use ($pdo, $isMysql): array {
+        if ($isMysql) {
+            $rows = $pdo->query("SHOW COLUMNS FROM $table")->fetchAll(PDO::FETCH_ASSOC);
+            return array_map(fn($r) => $r['Field'], $rows);
+        }
+        $rows = $pdo->query("PRAGMA table_info($table)")->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(fn($r) => $r['name'], $rows);
+    };
+    $add = function (string $table, string $col, string $def) use ($pdo, $cols): void {
+        if (!in_array($col, $cols($table), true)) {
+            try { $pdo->exec("ALTER TABLE $table ADD COLUMN $col $def"); } catch (Throwable $e) {}
+        }
+    };
+    $add('codes', 'pinned', "INTEGER NOT NULL DEFAULT 0");
+    $add('codes', 'pinned_at', "TEXT DEFAULT NULL");
+    $add('codes', 'char_file', "TEXT NOT NULL DEFAULT ''");
+    $add('payments', 'pin_top', "INTEGER NOT NULL DEFAULT 0");
+    $add('payments', 'pin_price', "REAL NOT NULL DEFAULT 0");
 }
 
 function seed_defaults(PDO $pdo): void {
@@ -52,6 +78,14 @@ function seed_defaults(PDO $pdo): void {
     }
     $st = $pdo->prepare("INSERT OR IGNORE INTO settings (skey, svalue) VALUES ('featured_code', ?)");
     $st->execute([cfg()['featured_code']]);
+    // Extra "Fixar no topo" (pedido 84): valor padrao R$ 10, editavel no admin.
+    $st = $pdo->prepare("INSERT OR IGNORE INTO settings (skey, svalue) VALUES ('pin_top_price', '10')");
+    $st->execute();
+}
+
+function pin_top_price(): float {
+    $v = (float)setting('pin_top_price', '10');
+    return $v > 0 ? $v : 10.0;
 }
 
 function seed_banners(PDO $pdo): void {
@@ -120,20 +154,56 @@ function char_map(): array {
         'YX6RQ3' => 21,
     ];
 }
-function char_file_for(string $code, int $variant = 0): string {
+function char_pool_size(): int { return 25; } // 01-21 iniciais + 22-25 gerados no pedido 84
+function char_file_for(string $code, int $variant = 0, string $stored = ''): string {
+    if ($stored !== '') return $stored;
     $code = strtoupper(trim($code));
     $map = char_map();
     if (isset($map[$code])) return sprintf('personagem-%02d.webp', $map[$code]);
-    // Codigo novo (fora do mapa inicial): continua ganhando um personagem do
-    // bonequinho do Muse da mesma linha — escolha deterministica e estavel
-    // por codigo entre as 21 variacoes reais ja geradas, nunca um desenho
-    // generico. Variacao inedita gerada entra no mapa acima quando criada.
-    $idx = (abs(crc32($code)) % 21) + 1;
+    // Codigo novo (fora do mapa inicial): escolha deterministica e estavel
+    // por codigo entre as variacoes reais ja geradas, nunca desenho generico.
+    // Quando o pagamento confirma, o webhook grava em codes.char_file o
+    // personagem NOVO e exclusivo daquele codigo (assign_new_character).
+    $idx = (abs(crc32($code)) % char_pool_size()) + 1;
     return sprintf('personagem-%02d.webp', $idx);
 }
-function char_img(string $code, int $variant = 0, int $size = 84): string {
-    $file = char_file_for($code, $variant);
+function char_img(string $code, int $variant = 0, int $size = 84, string $stored = ''): string {
+    $file = char_file_for($code, $variant, $stored);
     return '<img src="' . site_url() . '/assets/personagens/' . $file . '" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse" loading="lazy" decoding="async" class="personagem-img">';
+}
+function char_img_row(array $c, int $size = 84): string {
+    return char_img((string)$c['code'], (int)($c['char_variant'] ?? 0), $size, (string)($c['char_file'] ?? ''));
+}
+// Aplica a imagem gerada de cada codigo a TODOS os codigos ja no ar
+// (pedidos 83/84): preenche codes.char_file dos codigos iniciais pelo mapa.
+function backfill_char_files(PDO $pdo): void {
+    try {
+        $map = char_map();
+        $st = $pdo->prepare("UPDATE codes SET char_file = ? WHERE code = ? AND (char_file = '' OR char_file IS NULL)");
+        foreach ($map as $code => $n) $st->execute([sprintf('personagem-%02d.webp', $n), $code]);
+    } catch (Throwable $e) {}
+}
+// Pedido 84 (item 5): pagamento confirmado de cadastro novo gera UM
+// personagem novo so daquele codigo — o proximo arquivo do pool ainda nao
+// usado por nenhum outro codigo — e grava em codes.char_file. Os demais
+// codigos nao sao tocados.
+function assign_new_character(string $code): string {
+    $code = strtoupper(trim($code));
+    $used = [];
+    foreach (db()->query("SELECT char_file FROM codes WHERE char_file != ''")->fetchAll(PDO::FETCH_COLUMN) as $f) $used[(string)$f] = true;
+    foreach (char_map() as $n) $used[sprintf('personagem-%02d.webp', $n)] = true;
+    $file = '';
+    for ($i = 1; $i <= char_pool_size(); $i++) {
+        $cand = sprintf('personagem-%02d.webp', $i);
+        if (!isset($used[$cand])) { $file = $cand; break; }
+    }
+    if ($file === '') $file = char_file_for($code); // pool esgotado: cai na escolha estavel
+    db()->prepare("UPDATE codes SET char_file = ? WHERE code = ?")->execute([$file, $code]);
+    return $file;
+}
+function pinned_codes(): array {
+    process_expiry();
+    return db()->query("SELECT * FROM codes WHERE status = 'active' AND pinned = 1 ORDER BY pinned_at ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 }
 function char_destaque_img(int $size = 120): string {
     // Destaque do dono: foto oficial de referencia do bonequinho do Muse.
@@ -145,13 +215,17 @@ function char_svg(string $seed, int $size = 84): string {
     return char_img($seed, 0, $size);
 }
 
-function mp_create_checkout(array $plan, string $codeText): ?string {
-    $token = cfg()['mp_access_token']; 
+function mp_create_checkout(array $plan, string $codeText, bool $pinTop = false): ?string {
+    $token = cfg()['mp_access_token'];
     if ($token === '') { try { $token = setting('mp_token'); } catch (Throwable $e) { $token = ''; } }
     if ($token === '') return null;
+    $pinPrice = $pinTop ? pin_top_price() : 0.0;
+    $items = [['title' => 'Divulgacao de codigo Muse - ' . plan_label($plan), 'quantity' => 1, 'unit_price' => (float)$plan['price'], 'currency_id' => 'BRL']];
+    if ($pinTop) $items[] = ['title' => 'Extra: Fixar no topo (carrossel de destaque)', 'quantity' => 1, 'unit_price' => $pinPrice, 'currency_id' => 'BRL'];
+    $total = (float)$plan['price'] + $pinPrice;
     $body = [
-        'items' => [['title' => 'Divulgacao de codigo Muse - ' . plan_label($plan), 'quantity' => 1, 'unit_price' => (float)$plan['price'], 'currency_id' => 'BRL']],
-        'external_reference' => $codeText . '|' . $plan['id'],
+        'items' => $items,
+        'external_reference' => $codeText . '|' . $plan['id'] . '|' . ($pinTop ? '1' : '0'),
         'back_urls' => ['success' => site_url() . '/?p=divulgue&ok=1', 'failure' => site_url() . '/?p=divulgue&erro=1', 'pending' => site_url() . '/?p=divulgue&pendente=1'],
         'auto_return' => 'approved',
         'notification_url' => site_url() . '/webhook.php',
@@ -161,8 +235,8 @@ function mp_create_checkout(array $plan, string $codeText): ?string {
     $res = curl_exec($ch); curl_close($ch);
     $j = json_decode((string)$res, true);
     if (!isset($j['id'], $j['init_point'])) return null;
-    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_preference_id) VALUES (?,?,?,?,?)");
-    $st->execute([$codeText, (int)$plan['id'], (float)$plan['price'], plan_hours($plan), $j['id']]);
+    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_preference_id, pin_top, pin_price) VALUES (?,?,?,?,?,?,?)");
+    $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), $j['id'], $pinTop ? 1 : 0, $pinPrice]);
     return $j['init_point'];
 }
 

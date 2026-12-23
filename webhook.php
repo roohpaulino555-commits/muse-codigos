@@ -31,9 +31,19 @@ if (!$plan) { http_response_code(200); echo 'plan not found'; exit; }
 $hours = (int)$order['duration_hours'];
 $expires = date('Y-m-d H:i:s', time() + $hours * 3600);
 db()->prepare("UPDATE payments SET status='approved', mp_payment_id=?, paid_at=datetime('now') WHERE id=?")->execute([(string)$payId, (int)$order['id']]);
-$exists = db()->prepare("SELECT id FROM codes WHERE code = ?");
+$pinTop = !empty($order['pin_top']) ? 1 : 0;
+$exists = db()->prepare("SELECT id, char_file FROM codes WHERE code = ?");
 $exists->execute([$codeText]);
-$cid = $exists->fetchColumn();
-if ($cid) db()->prepare("UPDATE codes SET status='active', expires_at=?, source='paid', plan_id=? WHERE id=?")->execute([$expires, $planId, (int)$cid]);
-else db()->prepare("INSERT INTO codes (code, source, plan_id, status, expires_at, char_variant) VALUES (?, 'paid', ?, 'active', ?, ?)")->execute([$codeText, $planId, $expires, crc32($codeText) % 1000]);
+$rowEx = $exists->fetch(PDO::FETCH_ASSOC);
+if ($rowEx) {
+    $cid = (int)$rowEx['id'];
+    if ($pinTop) db()->prepare("UPDATE codes SET status='active', expires_at=?, source='paid', plan_id=?, pinned=1, pinned_at=datetime('now') WHERE id=?")->execute([$expires, $planId, $cid]);
+    else db()->prepare("UPDATE codes SET status='active', expires_at=?, source='paid', plan_id=? WHERE id=?")->execute([$expires, $planId, $cid]);
+    if (empty($rowEx['char_file'])) assign_new_character($codeText);
+} else {
+    db()->prepare("INSERT INTO codes (code, source, plan_id, status, expires_at, char_variant, pinned, pinned_at) VALUES (?, 'paid', ?, 'active', ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)")->execute([$codeText, $planId, $expires, crc32($codeText) % 1000, $pinTop, $pinTop]);
+    // Pedido 84 (item 5): cadastro novo confirmado ganha um personagem novo,
+    // so dele, gravado em codes.char_file.
+    assign_new_character($codeText);
+}
 http_response_code(200); echo 'ok';
