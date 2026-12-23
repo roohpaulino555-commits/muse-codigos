@@ -105,7 +105,7 @@ if ($p === 'divulgue') {
     if ($msg !== '') echo '<p class="aviso-erro">' . h($msg) . '</p>';
     echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><h2>Escolha o plano</h2><div class="grade">';
     foreach ($plans as $pl) {
-        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong><span>' . h(plan_label($pl)) . ' no ar</span><span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
+        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong><span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
     }
     echo '</div><button class="btn-divulgue" type="submit">Pagar no Mercado Pago e divulgar</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p></form>';
     foot_html(); exit;
