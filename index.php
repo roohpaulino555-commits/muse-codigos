@@ -252,7 +252,7 @@ if ($p === 'divulgue') {
                 else {
                     $pix = mp_create_pix($plan, $codeText, !empty($_POST['fixar_topo']), $email);
                     if ($pix) { header('Location: ' . $base . '/?p=pagamento&id=' . $pix['id'] . '&k=' . $pix['token']); exit; }
-                    $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.';
+                    $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.' . (mp_last_error() !== '' ? ' (detalhe técnico: ' . mp_last_error() . ')' : '');
                 }
             }
         }

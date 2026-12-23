@@ -282,7 +282,7 @@ function mp_token(): string {
 // webhook e pela consulta de status, e o codigo ativa sozinho.
 function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $payerEmail): ?array {
     $token = mp_token();
-    if ($token === '') return null;
+    if ($token === '') { $GLOBALS['mp_last_error'] = 'credencial de pagamento nao configurada no servidor'; return null; }
     $pinPrice = $pinTop ? pin_top_price() : 0.0;
     $total = round((float)$plan['price'] + $pinPrice, 2);
     $tz = new DateTimeZone('America/Fortaleza');
@@ -300,15 +300,25 @@ function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $paye
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 30,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'X-Idempotency-Key: ' . bin2hex(random_bytes(16))],
         CURLOPT_POSTFIELDS => json_encode($body)]);
-    $res = curl_exec($ch); curl_close($ch);
+    $res = curl_exec($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $curlErr = curl_error($ch); curl_close($ch);
     $j = json_decode((string)$res, true);
     $td = $j['point_of_interaction']['transaction_data'] ?? null;
-    if (!isset($j['id']) || !$td || empty($td['qr_code'])) return null;
+    if (!isset($j['id']) || !$td || empty($td['qr_code'])) {
+        // Diagnostico (pedido 110): guarda o motivo real da recusa pra
+        // pagina mostrar e o admin conferir — sem expor credencial.
+        $det = $curlErr !== '' ? $curlErr : ('HTTP ' . $httpCode . ' ' . (string)($j['message'] ?? '') . ' ' . json_encode($j['cause'] ?? $j['error'] ?? ''));
+        $GLOBALS['mp_last_error'] = trim($det);
+        try { set_setting('mp_last_error', substr(trim($det), 0, 400)); } catch (Throwable $e) {}
+        return null;
+    }
     $access = bin2hex(random_bytes(16));
     $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_payment_id, pin_top, pin_price, pix_qr, pix_copy, pix_expires, access_token, payer_email) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
     $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), (string)$j['id'], $pinTop ? 1 : 0, $pinPrice, (string)($td['qr_code_base64'] ?? ''), (string)$td['qr_code'], $exp, $access, $payerEmail]);
     return ['id' => (int)db()->lastInsertId(), 'token' => $access, 'qr' => (string)($td['qr_code_base64'] ?? ''), 'copy' => (string)$td['qr_code'], 'amount' => $total, 'expires' => $exp];
 }
+
+
+function mp_last_error(): string { return (string)($GLOBALS['mp_last_error'] ?? ''); }
 
 function mp_fetch_payment(string $payId): ?array {
     $token = mp_token();
