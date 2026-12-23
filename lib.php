@@ -58,6 +58,7 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
     ensure_columns($pdo);
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS banners (id $ai, image TEXT NOT NULL, link TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS events (id $ai, type TEXT NOT NULL DEFAULT '', code_text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     seed_banners($pdo);
@@ -302,3 +303,47 @@ function login_fail(): void {
     }
 }
 function login_ok_reset(): void { db()->exec("DELETE FROM login_guard WHERE guard_key = 'admin'"); }
+
+
+// ---------- Sessao persistente do admin (pedido 107) ----------
+const ADMIN_REMEMBER_COOKIE = 'mc_admin_remember';
+const ADMIN_REMEMBER_DAYS = 30;
+function admin_remember_cookie_options(int $expires): array {
+    return ['expires' => $expires, 'path' => '/', 'secure' => str_starts_with(site_url(), 'https://'), 'httponly' => true, 'samesite' => 'Lax'];
+}
+function admin_remember_create(): void {
+    $token = bin2hex(random_bytes(32));
+    $exp = time() + ADMIN_REMEMBER_DAYS * 86400;
+    db()->prepare("INSERT INTO admin_sessions (token_hash, expires_at, last_seen) VALUES (?, ?, ?)")
+        ->execute([hash('sha256', $token), date('Y-m-d H:i:s', $exp), date('Y-m-d H:i:s')]);
+    db()->prepare("DELETE FROM admin_sessions WHERE expires_at <= ?")->execute([date('Y-m-d H:i:s')]);
+    setcookie(ADMIN_REMEMBER_COOKIE, $token, admin_remember_cookie_options($exp));
+    $_COOKIE[ADMIN_REMEMBER_COOKIE] = $token;
+}
+function admin_remember_check(): bool {
+    $token = (string)($_COOKIE[ADMIN_REMEMBER_COOKIE] ?? '');
+    if ($token === '' || !preg_match('/^[a-f0-9]{64}$/', $token)) return false;
+    $st = db()->prepare("SELECT expires_at FROM admin_sessions WHERE token_hash = ?");
+    $st->execute([hash('sha256', $token)]);
+    $exp = $st->fetchColumn();
+    if ($exp === false || strtotime((string)$exp) <= time()) {
+        if ($exp !== false) admin_remember_destroy();
+        return false;
+    }
+    db()->prepare("DELETE FROM admin_sessions WHERE token_hash = ?")->execute([hash('sha256', $token)]);
+    admin_remember_create();
+    return true;
+}
+function admin_remember_destroy(): void {
+    $token = (string)($_COOKIE[ADMIN_REMEMBER_COOKIE] ?? '');
+    if ($token !== '') {
+        try { db()->prepare("DELETE FROM admin_sessions WHERE token_hash = ?")->execute([hash('sha256', $token)]); } catch (Throwable $e) {}
+    }
+    setcookie(ADMIN_REMEMBER_COOKIE, '', admin_remember_cookie_options(time() - 3600));
+    unset($_COOKIE[ADMIN_REMEMBER_COOKIE]);
+}
+function admin_remember_revoke_all(): void {
+    try { db()->exec("DELETE FROM admin_sessions"); } catch (Throwable $e) {}
+    setcookie(ADMIN_REMEMBER_COOKIE, '', admin_remember_cookie_options(time() - 3600));
+    unset($_COOKIE[ADMIN_REMEMBER_COOKIE]);
+}
