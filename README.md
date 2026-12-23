@@ -4,7 +4,8 @@ Site de divulgação de códigos de convite do Muse (PHP + SQLite/MySQL, sem dep
 
 ## Estrutura
 - `index.php` — rotas: home (`/`), `?p=divulgue`, guias (`?p=guia-como-usar`, `?p=guia-48-horas`, `?p=guia-como-conseguir`), admin (`?p=admin`, setup em `?p=admin-setup`, recuperação em `?p=admin-recover`), voto (`?p=votar`) e 404 real.
-- `lib.php` — banco, planos, códigos, votos, banners do carrossel, personagem SVG gerado por código, checkout Mercado Pago, trava de login.
+- `lib.php` — banco, planos, códigos, votos, banners do carrossel, checkout Mercado Pago, trava de login.
+- Personagens dos códigos (pedido 83): cada código usa o bonequinho peludinho do Muse de verdade, uma variação por código (cor/acessório/pose diferentes), em `assets/personagens/personagem-01.webp` a `personagem-21.webp` (512×512), com o mapa código→arquivo em `assets/personagens/mapa-codigos-personagens.md` e em `char_map()` no `lib.php`. O destaque usa `assets/personagens/personagem-destaque.jpg` (foto oficial de referência). Código novo fora do mapa recebe deterministicamente uma das 21 variações reais do bonequinho — nunca ilustração genérica/SVG.
 - Carrossel da inicial (pedido 82): o topo da home é um carrossel de banners (passa sozinho, desliza, bolinhas), gerenciado no admin (enviar, ativar/desativar, ordenar, excluir, link opcional por banner). Imagens em `assets/banners/`; o banner aprovado `banner-ganhe-1-bilhao.webp` nasce ativo. Logo abaixo fica o cartão do código em destaque do dono.
 - `webhook.php` — confirmação do Mercado Pago com conferência de valor/plano/pedido antes de ativar; expiração automática pelo prazo comprado (dias ou horas).
 - `sitemap.php` (servido como `/sitemap.xml`), `robots.txt`, `.htaccess` (HTTPS forçado, config/dados bloqueados).

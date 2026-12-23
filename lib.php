@@ -104,33 +104,45 @@ function active_codes(): array {
     return db()->query("SELECT * FROM codes WHERE status = 'active' ORDER BY created_at ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Personagem proprio e diferente por codigo: variacao GERADA do bonequinho
-// oficial (cor do pelo, acessorio e pose mudam conforme a semente do codigo).
+// Personagem proprio e diferente por codigo (pedido 83, correcao do dono
+// 2026-12-23): cada codigo usa o BONEQUINHO PELUDINHO DO MUSE de verdade,
+// gerado a partir da foto de referencia do dono, com cor/acessorio/pose
+// diferentes por codigo. Arquivos reais em assets/personagens/personagem-NN.webp
+// (512x512). Mapa codigo->arquivo em assets/personagens/mapa-codigos-personagens.md.
+// NENHUM codigo usa ilustracao generica/SVG desenhado por codigo.
+function char_map(): array {
+    return [
+        'SYFUAP' => 1, 'AM4EKZ' => 2, 'JTBH5A' => 3, 'SEXUBK' => 4,
+        'AT4H0M' => 5, 'L2DMKL' => 6, 'TCNHQJ' => 7, 'UPDKPO' => 8,
+        'Y9C9T0' => 9, '7WBN4Y' => 10, '9S5I2D' => 11, '8ZT6IK' => 12,
+        'UNZZFG' => 13, '1J3ZRZ' => 14, 'XKFFVG' => 15, '2ZNPUS' => 16,
+        'RMN0OG' => 17, 'PG7SP8' => 18, '1OF17Q' => 19, 'YX3DGP' => 20,
+        'YX6RQ3' => 21,
+    ];
+}
+function char_file_for(string $code, int $variant = 0): string {
+    $code = strtoupper(trim($code));
+    $map = char_map();
+    if (isset($map[$code])) return sprintf('personagem-%02d.webp', $map[$code]);
+    // Codigo novo (fora do mapa inicial): continua ganhando um personagem do
+    // bonequinho do Muse da mesma linha — escolha deterministica e estavel
+    // por codigo entre as 21 variacoes reais ja geradas, nunca um desenho
+    // generico. Variacao inedita gerada entra no mapa acima quando criada.
+    $idx = (abs(crc32($code)) % 21) + 1;
+    return sprintf('personagem-%02d.webp', $idx);
+}
+function char_img(string $code, int $variant = 0, int $size = 84): string {
+    $file = char_file_for($code, $variant);
+    return '<img src="' . site_url() . '/assets/personagens/' . $file . '" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse" loading="lazy" decoding="async" class="personagem-img">';
+}
+function char_destaque_img(int $size = 120): string {
+    // Destaque do dono: foto oficial de referencia do bonequinho do Muse.
+    return '<img src="' . site_url() . '/assets/personagens/personagem-destaque.jpg" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse" loading="eager" decoding="async" class="personagem-img destaque-img">';
+}
+// Compatibilidade: chamadas antigas a char_svg nunca mais retornam SVG
+// generico — devolvem a imagem real do bonequinho.
 function char_svg(string $seed, int $size = 84): string {
-    $n = crc32($seed);
-    $furs = ['#57b6f0','#7cc7ff','#4aa3e8','#8fd0ff','#5eb2ea','#6fc3f7'];
-    $fur = $furs[$n % count($furs)];
-    $accs = ['star','heart','cap','glasses','bow','crown'];
-    $acc = $accs[($n >> 4) % count($accs)];
-    $tilt = (($n >> 8) % 11) - 5;
-    $accHtml = '';
-    if ($acc === 'star') $accHtml = '<path d="M60 6l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffc93c"/>';
-    if ($acc === 'heart') $accHtml = '<path d="M60 4c-3-4-12-2-12 4 0 5 6 8 12 13 6-5 12-8 12-13 0-6-9-8-12-4z" fill="#ff7aa8"/>';
-    if ($acc === 'cap') $accHtml = '<path d="M38 22a22 12 0 0 1 44 0z" fill="#ff9f43"/><rect x="34" y="20" width="52" height="5" rx="2.5" fill="#ff8f2e"/>';
-    if ($acc === 'glasses') $accHtml = '<circle cx="48" cy="46" r="8" fill="none" stroke="#345" stroke-width="3"/><circle cx="72" cy="46" r="8" fill="none" stroke="#345" stroke-width="3"/><path d="M56 46h8" stroke="#345" stroke-width="3"/>';
-    if ($acc === 'bow') $accHtml = '<path d="M78 14l12-6v14zM78 14L66 8v14z" fill="#ff7aa8"/><circle cx="78" cy="14" r="4" fill="#ff5f96"/>';
-    if ($acc === 'crown') $accHtml = '<path d="M44 16l6-8 5 6 5-9 5 9 5-6 6 8z" fill="#ffc93c"/>';
-    return '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 120 120" role="img" aria-label="Bonequinho do Muse" loading="lazy" style="transform:rotate(' . $tilt . 'deg)">'
-        . '<ellipse cx="60" cy="62" rx="34" ry="36" fill="' . $fur . '"/>'
-        . '<ellipse cx="38" cy="40" rx="9" ry="12" fill="' . $fur . '"/><ellipse cx="82" cy="40" rx="9" ry="12" fill="' . $fur . '"/>'
-        . $accHtml
-        . '<circle cx="48" cy="52" r="5" fill="#17324f"/><circle cx="72" cy="52" r="5" fill="#17324f"/>'
-        . '<circle cx="50" cy="50" r="1.8" fill="#fff"/><circle cx="74" cy="50" r="1.8" fill="#fff"/>'
-        . '<ellipse cx="60" cy="66" rx="7" ry="5" fill="#fff" opacity=".85"/>'
-        . '<path d="M54 64q6 5 12 0" stroke="#17324f" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
-        . '<circle cx="40" cy="62" r="5" fill="#ffb3c9" opacity=".8"/><circle cx="80" cy="62" r="5" fill="#ffb3c9" opacity=".8"/>'
-        . '<rect x="42" y="88" width="36" height="20" rx="4" fill="#f5b921" stroke="#d99a06" stroke-width="2"/>'
-        . '<path d="M48 98h24M60 92v12" stroke="#fff" stroke-width="2.5"/></svg>';
+    return char_img($seed, 0, $size);
 }
 
 function mp_create_checkout(array $plan, string $codeText): ?string {
