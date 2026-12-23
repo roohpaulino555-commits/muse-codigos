@@ -55,7 +55,7 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS plans (id $ai, name TEXT NOT NULL, price REAL NOT NULL, duration_value INTEGER NOT NULL, duration_unit TEXT NOT NULL DEFAULT 'days', active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS codes (id $ai, code TEXT UNIQUE NOT NULL, source TEXT NOT NULL DEFAULT 'seed', plan_id INTEGER DEFAULT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT DEFAULT NULL, votes_ok INTEGER NOT NULL DEFAULT 0, votes_bad INTEGER NOT NULL DEFAULT 0, char_variant INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, pinned_at TEXT DEFAULT NULL, char_file TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS votes (id $ai, code_id INTEGER NOT NULL, vote TEXT NOT NULL, voter_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', pin_top INTEGER NOT NULL DEFAULT 0, pin_price REAL NOT NULL DEFAULT 0, pix_qr TEXT DEFAULT '', pix_copy TEXT DEFAULT '', pix_expires TEXT DEFAULT NULL, access_token TEXT DEFAULT '', payer_email TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
     ensure_columns($pdo);
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT DEFAULT NULL)");
@@ -89,6 +89,12 @@ function ensure_columns(PDO $pdo): void {
     $add('codes', 'char_file', "TEXT NOT NULL DEFAULT ''");
     $add('payments', 'pin_top', "INTEGER NOT NULL DEFAULT 0");
     $add('payments', 'pin_price', "REAL NOT NULL DEFAULT 0");
+    // Pedido 110 (checkout Pix proprio): dados do Pix gerado e chave de acesso da pagina de pagamento.
+    $add('payments', 'pix_qr', "TEXT DEFAULT ''");
+    $add('payments', 'pix_copy', "TEXT DEFAULT ''");
+    $add('payments', 'pix_expires', "TEXT DEFAULT NULL");
+    $add('payments', 'access_token', "TEXT DEFAULT ''");
+    $add('payments', 'payer_email', "TEXT DEFAULT ''");
 }
 
 function seed_defaults(PDO $pdo): void {
@@ -262,29 +268,104 @@ function char_svg(string $seed, int $size = 84): string {
     return char_img($seed, 0, $size);
 }
 
-function mp_create_checkout(array $plan, string $codeText, bool $pinTop = false): ?string {
-    $token = cfg()['mp_access_token'];
-    if ($token === '') { try { $token = setting('mp_token'); } catch (Throwable $e) { $token = ''; } }
+function mp_token(): string {
+    $token = (string)(cfg()['mp_access_token'] ?? '');
+    if ($token === '') { try { $token = (string)setting('mp_token'); } catch (Throwable $e) { $token = ''; } }
+    return $token;
+}
+
+// Pedido 110 — CHECKOUT PROPRIO COM PIX (ordem do dono 2026-12-23):
+// a pagina de pagamento e DO SITE, com o design do site. O servico de
+// pagamentos e so o motor por tras da API: NADA de nome, logo ou
+// redirecionamento pra tela de terceiro pro comprador. O Pix nasce na
+// hora (QR Code + copia e cola) via API, a confirmacao chega pelo
+// webhook e pela consulta de status, e o codigo ativa sozinho.
+function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $payerEmail): ?array {
+    $token = mp_token();
     if ($token === '') return null;
     $pinPrice = $pinTop ? pin_top_price() : 0.0;
-    $items = [['title' => 'Divulgacao de codigo Muse - ' . plan_label($plan), 'quantity' => 1, 'unit_price' => (float)$plan['price'], 'currency_id' => 'BRL']];
-    if ($pinTop) $items[] = ['title' => 'Extra: Fixar no topo (carrossel de destaque)', 'quantity' => 1, 'unit_price' => $pinPrice, 'currency_id' => 'BRL'];
-    $total = (float)$plan['price'] + $pinPrice;
+    $total = round((float)$plan['price'] + $pinPrice, 2);
+    $tz = new DateTimeZone('America/Fortaleza');
+    $exp = (new DateTime('+30 minutes', $tz))->format('Y-m-d\TH:i:s.vP');
     $body = [
-        'items' => $items,
+        'transaction_amount' => $total,
+        'description' => 'Divulgacao de codigo Muse - ' . plan_label($plan) . ($pinTop ? ' + Fixar no topo' : ''),
+        'payment_method_id' => 'pix',
         'external_reference' => $codeText . '|' . $plan['id'] . '|' . ($pinTop ? '1' : '0'),
-        'back_urls' => ['success' => site_url() . '/?p=divulgue&ok=1', 'failure' => site_url() . '/?p=divulgue&erro=1', 'pending' => site_url() . '/?p=divulgue&pendente=1'],
-        'auto_return' => 'approved',
         'notification_url' => site_url() . '/webhook.php',
+        'date_of_expiration' => $exp,
+        'payer' => ['email' => $payerEmail, 'first_name' => 'Cliente'],
     ];
-    $ch = curl_init('https://api.mercadopago.com/checkout/preferences');
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $token], CURLOPT_POSTFIELDS => json_encode($body)]);
+    $ch = curl_init('https://api.mercadopago.com/v1/payments');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 30,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'X-Idempotency-Key: ' . bin2hex(random_bytes(16))],
+        CURLOPT_POSTFIELDS => json_encode($body)]);
     $res = curl_exec($ch); curl_close($ch);
     $j = json_decode((string)$res, true);
-    if (!isset($j['id'], $j['init_point'])) return null;
-    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_preference_id, pin_top, pin_price) VALUES (?,?,?,?,?,?,?)");
-    $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), $j['id'], $pinTop ? 1 : 0, $pinPrice]);
-    return $j['init_point'];
+    $td = $j['point_of_interaction']['transaction_data'] ?? null;
+    if (!isset($j['id']) || !$td || empty($td['qr_code'])) return null;
+    $access = bin2hex(random_bytes(16));
+    $st = db()->prepare("INSERT INTO payments (code_text, plan_id, amount, duration_hours, mp_payment_id, pin_top, pin_price, pix_qr, pix_copy, pix_expires, access_token, payer_email) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+    $st->execute([$codeText, (int)$plan['id'], $total, plan_hours($plan), (string)$j['id'], $pinTop ? 1 : 0, $pinPrice, (string)($td['qr_code_base64'] ?? ''), (string)$td['qr_code'], $exp, $access, $payerEmail]);
+    return ['id' => (int)db()->lastInsertId(), 'token' => $access, 'qr' => (string)($td['qr_code_base64'] ?? ''), 'copy' => (string)$td['qr_code'], 'amount' => $total, 'expires' => $exp];
+}
+
+function mp_fetch_payment(string $payId): ?array {
+    $token = mp_token();
+    if ($token === '' || $payId === '') return null;
+    $ch = curl_init('https://api.mercadopago.com/v1/payments/' . urlencode($payId));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token]]);
+    $res = curl_exec($ch); curl_close($ch);
+    $j = json_decode((string)$res, true);
+    return is_array($j) && isset($j['status']) ? $j : null;
+}
+
+// Ativacao compartilhada (webhook + consulta de status da pagina de
+// pagamento): confere status, valor, plano e pedido ANTES de ativar.
+// Idempotente: pagamento ja ativado nao ativa de novo.
+function mp_activate_order(array $order, array $pay): string {
+    if (($pay['status'] ?? '') !== 'approved') return 'not_approved';
+    if (($order['status'] ?? '') === 'approved') return 'ok';
+    if (abs((float)($pay['transaction_amount'] ?? 0) - (float)$order['amount']) > 0.009) return 'amount_mismatch';
+    $planSt = db()->prepare("SELECT * FROM plans WHERE id = ?");
+    $planSt->execute([(int)$order['plan_id']]);
+    $plan = $planSt->fetch(PDO::FETCH_ASSOC);
+    if (!$plan) return 'plan_not_found';
+    $codeText = strtoupper((string)$order['code_text']);
+    $hours = (int)$order['duration_hours'];
+    $expires = date('Y-m-d H:i:s', time() + $hours * 3600);
+    db()->prepare("UPDATE payments SET status='approved', mp_payment_id=?, paid_at=datetime('now') WHERE id=?")->execute([(string)($pay['id'] ?? $order['mp_payment_id']), (int)$order['id']]);
+    $pinTop = !empty($order['pin_top']) ? 1 : 0;
+    $exists = db()->prepare("SELECT id, char_file FROM codes WHERE code = ?");
+    $exists->execute([$codeText]);
+    $rowEx = $exists->fetch(PDO::FETCH_ASSOC);
+    if ($rowEx) {
+        $cid = (int)$rowEx['id'];
+        if ($pinTop) db()->prepare("UPDATE codes SET status='active', expires_at=?, source='paid', plan_id=?, pinned=1, pinned_at=datetime('now') WHERE id=?")->execute([$expires, (int)$order['plan_id'], $cid]);
+        else db()->prepare("UPDATE codes SET status='active', expires_at=?, source='paid', plan_id=? WHERE id=?")->execute([$expires, (int)$order['plan_id'], $cid]);
+        if (empty($rowEx['char_file'])) assign_new_character($codeText);
+    } else {
+        db()->prepare("INSERT INTO codes (code, source, plan_id, status, expires_at, char_variant, pinned, pinned_at) VALUES (?, 'paid', ?, 'active', ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)")->execute([$codeText, (int)$order['plan_id'], $expires, crc32($codeText) % 1000, $pinTop, $pinTop]);
+        assign_new_character($codeText);
+    }
+    return 'ok';
+}
+
+// Consulta o status real do pagamento e ativa se ja foi aprovado.
+// Usado pela pagina de pagamento (polling) como reforco do webhook.
+function mp_check_payment(array $order): string {
+    if (($order['status'] ?? '') === 'approved') return 'approved';
+    $pay = mp_fetch_payment((string)($order['mp_payment_id'] ?? ''));
+    if ($pay === null) return (string)($order['status'] ?? 'pending');
+    if (($pay['status'] ?? '') === 'approved') {
+        return mp_activate_order($order, $pay) === 'ok' ? 'approved' : (string)$order['status'];
+    }
+    $st = (string)$pay['status'];
+    if (in_array($st, ['rejected', 'cancelled', 'refunded', 'charged_back'], true)) {
+        db()->prepare("UPDATE payments SET status=? WHERE id=? AND status='pending'")->execute([$st, (int)$order['id']]);
+        return $st;
+    }
+    return 'pending';
 }
 
 function login_locked(): bool {

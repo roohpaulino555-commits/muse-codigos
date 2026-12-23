@@ -31,7 +31,7 @@ function head_html(string $title, string $desc, string $path, string $extra = ''
     if ($gsc !== '') echo $gsc;
     echo '<link rel="sitemap" type="application/xml" title="Sitemap" href="' . $base . '/sitemap.xml">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&display=swap">';
-    echo '<link rel="icon" type="image/webp" sizes="512x512" href="' . $base . '/assets/icon.webp"><link rel="apple-touch-icon" sizes="180x180" href="' . $base . '/assets/icon-180.png"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=104">' . $extra . '</head><body>';
+    echo '<link rel="icon" type="image/webp" sizes="512x512" href="' . $base . '/assets/icon.webp"><link rel="apple-touch-icon" sizes="180x180" href="' . $base . '/assets/icon-180.png"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=110">' . $extra . '</head><body>';
     echo '<header class="topo"><a href="' . $base . '/" aria-label="Muse Códigos — página inicial"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos — códigos de convite do Muse" width="107" height="56" class="logo" fetchpriority="high" decoding="async"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
 }
 function foot_html(): void {
@@ -66,7 +66,7 @@ function adm_icon(string $n): string {
 }
 function adm_head(string $title): void {
     global $base;
-    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . '</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#57b6f0"><link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=104"></head><body class="adm-body"><main class="adm-main">';
+    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . '</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#57b6f0"><link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=110"></head><body class="adm-body"><main class="adm-main">';
 }
 function adm_wave(): string {
     return '<svg class="adm-wave" width="120" height="36" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C20 18 35 30 55 22 C75 14 90 26 120 12 L120 36 L0 36 Z" fill="#d9efff"/><path d="M0 32 C25 24 45 34 70 26 C90 20 105 28 120 20 L120 36 L0 36 Z" fill="#bfe0ff"/></svg>';
@@ -174,6 +174,64 @@ if ($p === 'home') {
 }
 
 // ---------- DIVULGUE ----------
+// ---------- PAGAMENTO PIX PROPRIO (pedido 110) ----------
+// Pagina de pagamento DO SITE: QR Code + copia e cola gerados na hora,
+// sem sair do site e sem mostrar servico de terceiros pro comprador.
+// A pagina consulta o status sozinha e, ao confirmar, o codigo ja esta
+// no ar (ativacao em mp_activate_order, a mesma do webhook).
+if ($p === 'pagamento-status') {
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: no-store');
+    $id = (int)($_GET['id'] ?? 0); $k = (string)($_GET['k'] ?? '');
+    $st = db()->prepare("SELECT * FROM payments WHERE id = ?");
+    $st->execute([$id]);
+    $order = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$order || $k === '' || !hash_equals((string)($order['access_token'] ?? ''), $k)) { echo json_encode(['status' => 'not_found']); exit; }
+    $status = (string)$order['status'];
+    if ($status === 'pending') $status = mp_check_payment($order);
+    echo json_encode(['status' => $status, 'active' => $status === 'approved']);
+    exit;
+}
+if ($p === 'pagamento') {
+    $id = (int)($_GET['id'] ?? 0); $k = (string)($_GET['k'] ?? '');
+    $st = db()->prepare("SELECT * FROM payments WHERE id = ?");
+    $st->execute([$id]);
+    $order = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$order || $k === '' || !hash_equals((string)($order['access_token'] ?? ''), $k)) {
+        http_response_code(404);
+        head_html('Pagamento não encontrado | Muse Códigos', 'Pagamento não encontrado no Muse Códigos.', '/404', '', true);
+        echo '<section class="hero"><h1>Pagamento não encontrado</h1><p class="sub">Esse pagamento não existe ou o link expirou. Volte pra <a href="' . $base . '/?p=divulgue">página Divulgue</a> e gere um novo Pix.</p></section>';
+        foot_html(); exit;
+    }
+    if ((string)$order['status'] === 'pending') mp_check_payment($order);
+    $st = db()->prepare("SELECT * FROM payments WHERE id = ?");
+    $st->execute([$id]);
+    $order = $st->fetch(PDO::FETCH_ASSOC);
+    $planSt = db()->prepare("SELECT * FROM plans WHERE id = ?");
+    $planSt->execute([(int)$order['plan_id']]);
+    $planRow = $planSt->fetch(PDO::FETCH_ASSOC);
+    $planNome = $planRow ? (string)$planRow['name'] : 'Plano';
+    $status = (string)$order['status'];
+    head_html('Pague com Pix | Muse Códigos', 'Pague com Pix sem sair do Muse Códigos: QR Code e copia e cola na hora, confirmação automática e seu código no ar sozinho.', '/?p=pagamento', '', true);
+    echo '<nav class="migalha" aria-label="Trilha"><a href="' . $base . '/">Início</a> &rsaquo; <a href="' . $base . '/?p=divulgue">Divulgue seu código</a> &rsaquo; <span>Pagamento</span></nav>';
+    if ($status === 'approved') {
+        echo '<section class="pix-box"><h1>Pagamento confirmado!</h1><p class="sub">Seu código <strong class="codigo-txt">' . h((string)$order['code_text']) . '</strong> já está no ar na lista da página inicial.</p><p><a class="btn-divulgue" href="' . $base . '/">Ver meu código na lista</a></p></section>';
+    } elseif ($status === 'pending') {
+        echo '<section class="pix-box" id="pixBox"><h1>Pague com Pix pra divulgar seu código</h1>'
+            . '<p class="sub">Código <strong class="codigo-txt">' . h((string)$order['code_text']) . '</strong> · ' . h($planNome) . (!empty($order['pin_top']) ? ' + Fixar no topo' : '') . ' · Total: <strong>R$ ' . number_format((float)$order['amount'], 2, ',', '.') . '</strong></p>'
+            . '<p>Abra o app do seu banco, pague com o QR Code ou com o copia e cola abaixo e <strong>não feche esta página</strong>: assim que o pagamento confirmar, ela avisa sozinha e seu código entra no ar — sem sair do site.</p>';
+        if (!empty($order['pix_qr'])) echo '<img class="pix-qr" src="data:image/png;base64,' . h((string)$order['pix_qr']) . '" width="264" height="264" alt="QR Code Pix para pagar a divulgação do seu código do Muse">';
+        echo '<label class="pix-copia-label">Pix copia e cola<textarea id="pixCopia" readonly rows="4">' . h((string)$order['pix_copy']) . '</textarea></label>'
+            . '<button class="btn-copiar grande" type="button" id="btnPixCopiar">Copiar código Pix</button>'
+            . '<p class="pix-status" id="pixStatus">Aguardando o pagamento… esta página confere sozinha a cada poucos segundos.</p>'
+            . '<p class="mini">O Pix vale por 30 minutos. Se vencer, volte à página Divulgue e gere um novo.</p></section>'
+            . '<script>(function(){var b=document.getElementById("btnPixCopiar"),t=document.getElementById("pixCopia");b.addEventListener("click",function(){t.select();t.setSelectionRange(0,99999);var done=function(){b.textContent="Copiado!";b.classList.add("ok");setTimeout(function(){b.textContent="Copiar código Pix";b.classList.remove("ok");},2200);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value).then(done).catch(function(){document.execCommand("copy");done();});}else{document.execCommand("copy");done();}});var url="' . $base . '/?p=pagamento-status&id=' . (int)$order['id'] . '&k=' . h($k) . '";var tries=0;var iv=setInterval(function(){tries++;if(tries>120){clearInterval(iv);return;}fetch(url,{cache:"no-store"}).then(function(r){return r.json();}).then(function(j){if(j&&j.active){clearInterval(iv);location.reload();}else if(j&&j.status&&j.status!=="pending"&&j.status!=="not_found"){clearInterval(iv);location.reload();}}).catch(function(){});},5000);})();</script>';
+    } else {
+        echo '<section class="pix-box"><h1>Este Pix não foi pago</h1><p class="sub">O pagamento do código <strong class="codigo-txt">' . h((string)$order['code_text']) . '</strong> não foi concluído (vencido ou cancelado).</p><p><a class="btn-divulgue" href="' . $base . '/?p=divulgue">Gerar um novo Pix</a></p></section>';
+    }
+    foot_html(); exit;
+}
+
 if ($p === 'divulgue') {
     $plans = active_plans();
     $msg = '';
@@ -189,16 +247,20 @@ if ($p === 'divulgue') {
             $st->execute([$codeText]);
             if ((int)$st->fetchColumn() > 0) $msg = 'Esse código já está no ar.';
             else {
-                $url = mp_create_checkout($plan, $codeText, !empty($_POST['fixar_topo']));
-                if ($url) { header('Location: ' . $url); exit; }
-                $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.';
+                $email = trim((string)($_POST['email'] ?? ''));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $msg = 'Digite um e-mail válido — ele identifica o seu pagamento.';
+                else {
+                    $pix = mp_create_pix($plan, $codeText, !empty($_POST['fixar_topo']), $email);
+                    if ($pix) { header('Location: ' . $base . '/?p=pagamento&id=' . $pix['id'] . '&k=' . $pix['token']); exit; }
+                    $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.';
+                }
             }
         }
     }
     $faqD = [
-        ['Como divulgo meu código do Muse?', 'Escreva seu código de 6 caracteres nesta página, escolha um plano e pague no Mercado Pago. Quando o pagamento confirma, seu código entra no ar sozinho com personagem próprio.'],
+        ['Como divulgo meu código do Muse?', 'Escreva seu código de 6 caracteres nesta página, escolha um plano e pague com Pix aqui mesmo, sem sair do site. Quando o pagamento confirma, seu código entra no ar sozinho com personagem próprio.'],
         ['Quanto tempo meu código fica no ar?', 'Pelo tempo exato do plano escolhido (em dias ou horas, conforme o plano). Ao vencer, ele sai da lista sozinho.'],
-        ['O pagamento é seguro?', 'Sim: o pagamento é feito no checkout do Mercado Pago e a ativação é automática pela confirmação oficial do pagamento — sem comprovante por mensagem e sem ativação manual.'],
+        ['O pagamento é seguro?', 'Sim: o pagamento é por Pix, gerado na hora aqui no site com QR Code e copia e cola, e a ativação é automática pela confirmação do pagamento — sem comprovante por mensagem e sem ativação manual.'],
         ['O que é o extra Fixar no topo?', 'Com o extra, seu código gira no carrossel de destaque no topo da página inicial, logo depois do código em destaque, e é visto por muito mais gente.'],
     ];
     $ldD = ['@context' => 'https://schema.org', '@graph' => [
@@ -206,13 +268,13 @@ if ($p === 'divulgue') {
         ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Muse Códigos', 'item' => $base . '/'], ['@type' => 'ListItem', 'position' => 2, 'name' => 'Divulgue seu código do Muse', 'item' => $base . '/?p=divulgue']]],
         ['@type' => 'WebPage', 'url' => $base . '/?p=divulgue', 'name' => 'Divulgue seu código do Muse', 'inLanguage' => 'pt-BR', 'isPartOf' => ['@type' => 'WebSite', 'name' => 'Muse Códigos', 'url' => $base . '/']],
     ]];
-    head_html('Divulgue seu código do Muse | Muse Códigos', 'Divulgue seu código de convite do Muse: escolha o plano, pague no Mercado Pago e seu código entra no ar sozinho pelo tempo do plano.', '/?p=divulgue', '<script type="application/ld+json">' . json_encode($ldD, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>');
+    head_html('Divulgue seu código do Muse | Muse Códigos', 'Divulgue seu código de convite do Muse: escolha o plano, pague com Pix aqui no site e seu código entra no ar sozinho pelo tempo do plano.', '/?p=divulgue', '<script type="application/ld+json">' . json_encode($ldD, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>');
     echo '<nav class="migalha" aria-label="Trilha"><a href="' . $base . '/">Início</a> &rsaquo; <span>Divulgue seu código</span></nav>';
     echo '<section class="hero"><h1>Divulgue seu código do Muse</h1><p class="sub">Seu código aparece na lista com personagem próprio, botão de copiar e votos da comunidade.</p></section>';
     echo '<section class="beneficios"><h2>Por que divulgar aqui?</h2><ul><li>Seu código na frente de quem acabou de baixar o Muse e está dentro das 48 horas.</li><li>Personagem exclusivo gerado pro seu código, botão de copiar com um clique.</li><li>Entra no ar sozinho quando o pagamento confirma e sai sozinho quando o plano vence. Sem comprovante, sem espera.</li><li>Quer aparecer ainda mais? Com o extra <strong>Fixar no topo</strong>, seu código gira no carrossel de destaque da página inicial.</li></ul></section>';
-    if (isset($_GET['ok'])) echo '<p class="aviso-ok">Pagamento recebido! Assim que o Mercado Pago confirmar, seu código entra no ar sozinho.</p>';
+    if (isset($_GET['ok'])) echo '<p class="aviso-ok">Pagamento recebido! Assim que a confirmação cair, seu código entra no ar sozinho.</p>';
     if ($msg !== '') echo '<p class="aviso-erro">' . h($msg) . '</p>';
-    echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><h2>Escolha o plano</h2><div class="grade">';
+    echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><label>Seu e-mail<input type="email" name="email" required placeholder="voce@exemplo.com" autocomplete="email"></label><h2>Escolha o plano</h2><div class="grade">';
     foreach ($plans as $pl) {
         $durTxt = plan_label($pl) . ' no ar';
         // duracao uma vez so: comparacao normalizada (trim/caixa/espacos) e tambem quando o nome apenas contem a duracao
@@ -223,7 +285,7 @@ if ($p === 'divulgue') {
     $pinPrice = pin_top_price();
     echo '</div><h2>Extra (opcional)</h2><label class="card-extra"><input type="checkbox" name="fixar_topo" id="fixarTopo" value="1" data-pin="' . number_format($pinPrice, 2, '.', '') . '"><span class="extra-txt"><strong>FIXAR NO TOPO</strong><span>Seu código entra no carrossel de destaque no topo da página inicial, passando em loop logo depois do código em destaque — muito mais gente vê e copia.</span></span><span class="preco">+ R$ ' . number_format($pinPrice, 2, ',', '.') . '</span></label>'
         . '<p class="total-linha">Total: <strong id="totalValor">escolha um plano</strong></p>'
-        . '<button class="btn-divulgue" type="submit">DIVULGAR LINK AGORA</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p>'
+        . '<button class="btn-divulgue" type="submit">GERAR PIX E DIVULGAR</button><p class="mini">Pagamento por Pix aqui mesmo, sem sair do site: QR Code e copia e cola na hora. Pagou, confirmou, entrou no ar — tudo automático.</p>'
         . '<script>(function(){var radios=document.querySelectorAll("input[name=plano]"),pin=document.getElementById("fixarTopo"),tot=document.getElementById("totalValor");function fmt(v){return "R$ "+v.toFixed(2).replace(".",",");}function upd(){var p=0;radios.forEach(function(r){if(r.checked)p=parseFloat(r.dataset.price||"0");});if(!p){tot.textContent="escolha um plano";return;}var t=p+(pin&&pin.checked?parseFloat(pin.dataset.pin||"0"):0);tot.textContent=fmt(t)+(pin&&pin.checked?" (plano + fixar no topo)":"");}radios.forEach(function(r){r.addEventListener("change",upd);});if(pin)pin.addEventListener("change",upd);upd();})();</script></form>';
     echo '<section class="faq"><h2>Dúvidas frequentes</h2>';
     foreach ($faqD as $f) echo '<details class="faq-item"><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>';
@@ -243,7 +305,7 @@ $guias = [
     ],
     'guia-como-conseguir' => [
         'Como conseguir um código do Muse', 'Como conseguir um código de convite do Muse: pegue um código funcionando na lista, entenda as 48 horas e divulgue o seu código pra ganhar também.',
-        '<p>Conseguir um código do Muse é fácil — o segredo é o tempo:</p><h2>1. Pegue um código que está funcionando</h2><p>Na <a href="./#lista">página inicial</a> tem uma lista de códigos compartilhados pela comunidade, com votos de “Funcionando” em cada um. Copie com um clique.</p><h2>2. Resgate dentro das 48 horas</h2><p>O código só funciona pra quem baixou o Muse nas últimas 48 horas. Instalou agora? Resgate já: no app, Configurações &gt; Resgatar código de convite; em muse.ai, Configurações &gt; Geral &gt; Uso &gt; Resgatar código. Veja o <a href="?p=guia-como-usar">passo a passo completo</a>.</p><h2>3. Divulgue o seu código também</h2><p>Depois de entrar, você também tem um código pra compartilhar. Na página <a href="?p=divulgue">Divulgue seu código</a>, ele ganha personagem próprio e fica no ar pelo tempo do plano escolhido, com pagamento automático pelo Mercado Pago.</p><h2>Onde mais aparecem códigos do Muse?</h2><p>Códigos de convite circulam em vídeos, posts e comentários de quem já usa o Muse — mas código solto em rede social costuma esgotar em minutos e ninguém avisa quando morre. A vantagem de pegar na lista da inicial é o voto da comunidade em cada código: você vê na hora quais estão funcionando e quais já falharam pra outras pessoas, sem testar um por um enquanto sua janela de 48 horas passa. Achou um código aqui e ele funcionou? Vote “Funcionando” — é esse voto que mantém a lista útil pra próxima pessoa que acabou de baixar o Muse e quer ganhar tokens.</p><p class="mini">O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido.</p>',
+        '<p>Conseguir um código do Muse é fácil — o segredo é o tempo:</p><h2>1. Pegue um código que está funcionando</h2><p>Na <a href="./#lista">página inicial</a> tem uma lista de códigos compartilhados pela comunidade, com votos de “Funcionando” em cada um. Copie com um clique.</p><h2>2. Resgate dentro das 48 horas</h2><p>O código só funciona pra quem baixou o Muse nas últimas 48 horas. Instalou agora? Resgate já: no app, Configurações &gt; Resgatar código de convite; em muse.ai, Configurações &gt; Geral &gt; Uso &gt; Resgatar código. Veja o <a href="?p=guia-como-usar">passo a passo completo</a>.</p><h2>3. Divulgue o seu código também</h2><p>Depois de entrar, você também tem um código pra compartilhar. Na página <a href="?p=divulgue">Divulgue seu código</a>, ele ganha personagem próprio e fica no ar pelo tempo do plano escolhido, com pagamento por Pix e confirmação automática.</p><h2>Onde mais aparecem códigos do Muse?</h2><p>Códigos de convite circulam em vídeos, posts e comentários de quem já usa o Muse — mas código solto em rede social costuma esgotar em minutos e ninguém avisa quando morre. A vantagem de pegar na lista da inicial é o voto da comunidade em cada código: você vê na hora quais estão funcionando e quais já falharam pra outras pessoas, sem testar um por um enquanto sua janela de 48 horas passa. Achou um código aqui e ele funcionou? Vote “Funcionando” — é esse voto que mantém a lista útil pra próxima pessoa que acabou de baixar o Muse e quer ganhar tokens.</p><p class="mini">O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido.</p>',
     ],
 ];
 if (isset($guias[$p])) {
@@ -265,7 +327,7 @@ if (isset($guias[$p])) {
         'guia-como-conseguir' => [
             ['Como conseguir um código de convite do Muse?', 'Pegue um código funcionando na lista da página inicial do Muse Códigos, copie com um clique e resgate no app (Configurações > Resgatar código de convite) ou em muse.ai (Configurações > Geral > Uso > Resgatar código), dentro das 48 horas da instalação.'],
             ['Código de convite do Muse é de graça?', 'Sim: os códigos da lista são compartilhados pela comunidade e resgatar não custa nada. O prêmio em tokens depende da oferta atual de cada conta.'],
-            ['Como divulgar meu código do Muse?', 'Na página Divulgue seu código, escolha o plano e pague no Mercado Pago: seu código entra no ar sozinho com personagem próprio e fica na lista pelo tempo do plano.'],
+            ['Como divulgar meu código do Muse?', 'Na página Divulgue seu código, escolha o plano e pague com Pix aqui no site: seu código entra no ar sozinho com personagem próprio e fica na lista pelo tempo do plano.'],
         ],
     ];
     $faqPares = $faqsGuia[$p] ?? [['Os códigos do Muse funcionam depois de 48 horas?', 'Não. Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.']];
@@ -450,7 +512,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
             . adm_card('pin2', (string)$fixados, 'Fixados no topo')
             . '</div></section>';
         echo '<section class="adm-bloco"><h2><span class="adm-h-ico">' . adm_icon('coins') . '</span>Resumo financeiro</h2><div class="adm-grade">'
-            . adm_card('wallet', 'R$ ' . number_format($recebido, 2, ',', '.'), 'Recebido (Mercado Pago)')
+            . adm_card('wallet', 'R$ ' . number_format($recebido, 2, ',', '.'), 'Recebido (Pix)')
             . adm_card('layers', (string)$planosAtivos, 'Planos ativos')
             . adm_card('tag', 'R$ ' . number_format(pin_top_price(), 2, ',', '.'), 'Fixar no topo')
             . adm_card('clock', (string)$vencidos, 'Códigos vencidos')
