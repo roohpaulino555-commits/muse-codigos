@@ -31,7 +31,7 @@ function head_html(string $title, string $desc, string $path, string $extra = ''
     if ($gsc !== '') echo $gsc;
     echo '<link rel="sitemap" type="application/xml" title="Sitemap" href="' . $base . '/sitemap.xml">';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&display=swap">';
-    echo '<link rel="icon" type="image/webp" sizes="512x512" href="' . $base . '/assets/icon.webp"><link rel="apple-touch-icon" sizes="180x180" href="' . $base . '/assets/icon-180.png"><link rel="stylesheet" href="' . $base . '/assets/style.css">' . $extra . '</head><body>';
+    echo '<link rel="icon" type="image/webp" sizes="512x512" href="' . $base . '/assets/icon.webp"><link rel="apple-touch-icon" sizes="180x180" href="' . $base . '/assets/icon-180.png"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=104">' . $extra . '</head><body>';
     echo '<header class="topo"><a href="' . $base . '/" aria-label="Muse Códigos — página inicial"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos — códigos de convite do Muse" width="107" height="56" class="logo" fetchpriority="high" decoding="async"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
 }
 function foot_html(): void {
@@ -62,14 +62,14 @@ function adm_icon(string $n): string {
         'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
         'coins' => '<circle cx="9" cy="9" r="6"/><path d="M15 5.5a6 6 0 1 1-6.5 8.9"/>',
     ];
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
+    return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">' . ($p[$n] ?? '') . '</svg>';
 }
 function adm_head(string $title): void {
     global $base;
-    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . '</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#57b6f0"><link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css"></head><body class="adm-body"><main class="adm-main">';
+    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . '</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#57b6f0"><link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css?v=104"></head><body class="adm-body"><main class="adm-main">';
 }
 function adm_wave(): string {
-    return '<svg class="adm-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C20 18 35 30 55 22 C75 14 90 26 120 12 L120 36 L0 36 Z" fill="#d9efff"/><path d="M0 32 C25 24 45 34 70 26 C90 20 105 28 120 20 L120 36 L0 36 Z" fill="#bfe0ff"/></svg>';
+    return '<svg class="adm-wave" width="120" height="36" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C20 18 35 30 55 22 C75 14 90 26 120 12 L120 36 L0 36 Z" fill="#d9efff"/><path d="M0 32 C25 24 45 34 70 26 C90 20 105 28 120 20 L120 36 L0 36 Z" fill="#bfe0ff"/></svg>';
 }
 function adm_card(string $icon, string $value, string $label): string {
     return '<div class="adm-card"><span class="adm-ico">' . adm_icon($icon) . '</span><span class="adm-card-txt"><strong>' . h($value) . '</strong><small>' . h($label) . '</small></span>' . adm_wave() . '</div>';
