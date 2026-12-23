@@ -32,6 +32,7 @@ function db(): PDO {
     ensure_columns($pdo);
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS banners (id $ai, image TEXT NOT NULL, link TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS events (id $ai, type TEXT NOT NULL DEFAULT '', code_text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     seed_banners($pdo);
     seed_defaults($pdo);
     backfill_char_files($pdo);
@@ -83,6 +84,21 @@ function seed_defaults(PDO $pdo): void {
     $st->execute();
 }
 
+// Indicadores do painel (pedido 85): visitas da inicial e cliques em copiar
+// passam a ser contados de verdade em events; antes nao havia contagem (0).
+function track_event(string $type, string $codeText = ''): void {
+    try { db()->prepare("INSERT INTO events (type, code_text) VALUES (?,?)")->execute([$type, strtoupper(trim($codeText))]); } catch (Throwable $e) {}
+}
+function count_events(string $type, int $days = 30): int {
+    if ($days > 0) {
+        $st = db()->prepare("SELECT COUNT(*) FROM events WHERE type = ? AND created_at >= datetime('now', ?)");
+        $st->execute([$type, '-' . $days . ' days']);
+        return (int)$st->fetchColumn();
+    }
+    $st = db()->prepare("SELECT COUNT(*) FROM events WHERE type = ?");
+    $st->execute([$type]);
+    return (int)$st->fetchColumn();
+}
 function pin_top_price(): float {
     $v = (float)setting('pin_top_price', '10');
     return $v > 0 ? $v : 10.0;

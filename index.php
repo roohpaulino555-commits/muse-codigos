@@ -33,7 +33,40 @@ function foot_html(): void {
     echo '</main><footer><p><strong>Muse Códigos</strong> — códigos de convite do Muse compartilhados pela comunidade.</p>'
         . '<p><a href="' . $base . '/?p=guia-como-usar">Como usar seu código</a> · <a href="' . $base . '/?p=guia-48-horas">Código não funciona? Regra das 48 horas</a> · <a href="' . $base . '/?p=guia-como-conseguir">Como conseguir um código</a> · <a href="' . $base . '/?p=divulgue">Divulgue seu código</a></p>'
         . '<p class="mini">O prêmio em tokens depende da oferta atual de cada conta no Muse. Este site não é afiliado à Meta.</p></footer>'
-        . '<script>function copiar(el,txt){navigator.clipboard.writeText(txt).then(function(){var o=el.textContent;el.textContent="Copiado!";el.classList.add("ok");setTimeout(function(){el.textContent=o;el.classList.remove("ok")},1800);});}</script></body></html>';
+        . '<script>function copiar(el,txt){try{var b=new Blob(["c="+encodeURIComponent(txt)],{type:"application/x-www-form-urlencoded"});if(navigator.sendBeacon)navigator.sendBeacon("?p=track-copy",b);}catch(e){}navigator.clipboard.writeText(txt).then(function(){var o=el.textContent;el.textContent="Copiado!";el.classList.add("ok");setTimeout(function(){el.textContent=o;el.classList.remove("ok")},1800);});}</script></body></html>';
+}
+function adm_icon(string $n): string {
+    $p = [
+        'home' => '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+        'layers' => '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+        'chart' => '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+        'gear' => '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z"/>',
+        'ticket' => '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V8z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+        'eye' => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+        'cursor' => '<path d="M5 3l14 7-6 2-2 6L5 3z"/><path d="M13 10l6-6"/>',
+        'pin' => '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+        'pin2' => '<path d="M9 4h6l-1 7 3 3v2H7v-2l3-3-1-7z"/><path d="M12 16v5"/>',
+        'wallet' => '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
+        'tag' => '<path d="M3 3h8l10 10-8 8L3 11V3z"/><circle cx="8" cy="8" r="1.6"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'image' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/>',
+        'star' => '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8L12 3z"/>',
+        'bolt' => '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>',
+        'bell' => '<path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+        'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+        'coins' => '<circle cx="9" cy="9" r="6"/><path d="M15 5.5a6 6 0 1 1-6.5 8.9"/>',
+    ];
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
+}
+function adm_head(string $title): void {
+    global $base;
+    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . '</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#57b6f0"><link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css"></head><body class="adm-body"><main class="adm-main">';
+}
+function adm_wave(): string {
+    return '<svg class="adm-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 C20 18 35 30 55 22 C75 14 90 26 120 12 L120 36 L0 36 Z" fill="#d9efff"/><path d="M0 32 C25 24 45 34 70 26 C90 20 105 28 120 20 L120 36 L0 36 Z" fill="#bfe0ff"/></svg>';
+}
+function adm_card(string $icon, string $value, string $label): string {
+    return '<div class="adm-card"><span class="adm-ico">' . adm_icon($icon) . '</span><span class="adm-card-txt"><strong>' . h($value) . '</strong><small>' . h($label) . '</small></span>' . adm_wave() . '</div>';
 }
 function code_card(array $c): string {
     $s = '<article class="card-codigo"><div class="card-personagem">' . char_img_row($c) . '</div>'
@@ -43,6 +76,12 @@ function code_card(array $c): string {
         . '<button name="v" value="ok" class="voto-ok">Funcionando · ' . (int)$c['votes_ok'] . '</button>'
         . '<button name="v" value="bad" class="voto-bad">Não está funcionando · ' . (int)$c['votes_bad'] . '</button></form></article>';
     return $s;
+}
+
+// ---------- TRACK COPY (indicador do admin, pedido 85) ----------
+if ($p === 'track-copy') {
+    track_event('copy', (string)($_POST['c'] ?? ''));
+    http_response_code(204); exit;
 }
 
 // ---------- VOTAR ----------
@@ -61,6 +100,7 @@ if ($p === 'votar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ---------- HOME ----------
 if ($p === 'home') {
+    track_event('visit');
     $codes = active_codes();
     $faq = [
         ['O que é um código de convite do Muse?', 'É um código de 6 caracteres que quem já usa o Muse compartilha. Quem resgata dentro do prazo e quem convidou podem ganhar tokens, conforme a oferta atual de cada conta.'],
@@ -323,19 +363,63 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
         }
         if ($act === 'code_hide') db()->prepare("UPDATE codes SET status='hidden_admin' WHERE id=?")->execute([(int)$_POST['id']]);
         if ($act === 'code_show') db()->prepare("UPDATE codes SET status='active' WHERE id=?")->execute([(int)$_POST['id']]);
-        header('Location: ?p=admin'); exit;
+        $abaMap = ['featured' => 'configuracoes', 'pin_price' => 'comercial', 'plan_save' => 'comercial', 'banner_upload' => 'configuracoes', 'banner_link' => 'configuracoes', 'banner_toggle' => 'configuracoes', 'banner_delete' => 'configuracoes', 'banner_up' => 'configuracoes', 'banner_down' => 'configuracoes', 'code_hide' => 'codigos', 'code_show' => 'codigos'];
+        header('Location: ?p=admin&aba=' . ($abaMap[$act] ?? 'visao')); exit;
     }
     process_expiry();
     $allPlans = db()->query("SELECT * FROM plans ORDER BY price ASC")->fetchAll(PDO::FETCH_ASSOC);
     $ativos = db()->query("SELECT * FROM codes WHERE status='active' ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
     $outros = db()->query("SELECT * FROM codes WHERE status!='active' ORDER BY id DESC LIMIT 60")->fetchAll(PDO::FETCH_ASSOC);
     $recebido = (float)db()->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='approved'")->fetchColumn();
-    head_html('Admin | Muse Códigos', 'Área administrativa do Muse Códigos.', '/?p=admin', '', true);
-    echo '<section class="admin-box largo"><div class="admin-topo"><h1>Admin do Muse Códigos</h1><a href="?p=admin&sair=1">Sair</a></div>';
-    echo '<p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong></p>';
-    echo '<h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form>';
-    echo '<h2>Extra: Fixar no topo</h2><p class="mini">Valor do extra cobrado junto com o plano quando a pessoa marca “Fixar no topo” na página Divulgue. O código dela entra no carrossel de destaque da inicial, depois do seu.</p><form method="post" class="plan-edit"><input type="hidden" name="act" value="pin_price"><label>R$ <input name="pin_price" value="' . number_format(pin_top_price(), 2, '.', '') . '" size="6"></label><button type="submit">Salvar valor do extra</button></form>';
-    echo '<h2>Banners do carrossel da inicial</h2><p class="mini">O carrossel fica no topo da página inicial, no lugar do título antigo. Banner ativo aparece no ar; use as setas pra ordenar.</p>';
+    // Design em blocos aprovado (pedido 85, mockup pagina-admin-v3-blocos)
+    $aba = $_GET['aba'] ?? 'visao';
+    if (!in_array($aba, ['visao', 'codigos', 'comercial', 'configuracoes'], true)) $aba = 'visao';
+    $periodo = (int)($_GET['periodo'] ?? 30);
+    if (!in_array($periodo, [7, 30, 0], true)) $periodo = 30;
+    $planosAtivos = count(array_filter($allPlans, fn($x) => !empty($x['active'])));
+    $fixados = count(array_filter($ativos, fn($x) => !empty($x['pinned'])));
+    $vencidos = count(array_filter($outros, fn($x) => $x['status'] === 'expired'));
+    $visitas = count_events('visit', $periodo);
+    $copias = count_events('copy', $periodo);
+    adm_head('Painel Administrativo | Muse Códigos');
+    echo '<header class="adm-topo"><a href="' . $base . '/" class="adm-logo"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos" width="220" height="64"></a><span class="adm-topo-acoes"><a class="adm-icone-btn" href="?p=admin&aba=codigos" aria-label="Avisos">' . adm_icon('bell') . ($vencidos > 0 ? '<i class="adm-dot"></i>' : '') . '</a><a class="adm-icone-btn" href="?p=admin&aba=configuracoes" aria-label="Perfil do dono">' . adm_icon('user') . '</a><a class="adm-sair" href="?p=admin&sair=1">Sair</a></span></header>';
+    echo '<h1 class="adm-titulo">Painel Administrativo</h1><p class="adm-sub">Gerencie e acompanhe tudo do Muse Códigos</p>';
+    $abas = ['visao' => ['home', 'Visão Geral'], 'codigos' => ['layers', 'Códigos'], 'comercial' => ['chart', 'Comercial'], 'configuracoes' => ['gear', 'Configurações']];
+    echo '<nav class="adm-abas">';
+    foreach ($abas as $k => $v) echo '<a class="adm-aba' . ($aba === $k ? ' ativa' : '') . '" href="?p=admin&aba=' . $k . '">' . adm_icon($v[0]) . '<span>' . $v[1] . '</span></a>';
+    echo '</nav>';
+    if ($aba === 'visao') {
+        echo '<section class="adm-bloco" id="indicadores"><div class="adm-bloco-topo"><h2><span class="adm-h-ico">' . adm_icon('chart') . '</span>Principais indicadores</h2><form method="get" class="adm-periodo"><input type="hidden" name="p" value="admin"><input type="hidden" name="aba" value="visao"><select name="periodo" onchange="this.form.submit()" aria-label="Período"><option value="7"' . ($periodo === 7 ? ' selected' : '') . '>Últimos 7 dias</option><option value="30"' . ($periodo === 30 ? ' selected' : '') . '>Últimos 30 dias</option><option value="0"' . ($periodo === 0 ? ' selected' : '') . '>Todo o período</option></select></form></div><div class="adm-grade">'
+            . adm_card('ticket', (string)count($ativos), 'Códigos no ar')
+            . adm_card('eye', (string)$visitas, 'Visitas')
+            . adm_card('cursor', (string)$copias, 'Cliques em copiar')
+            . adm_card('pin2', (string)$fixados, 'Fixados no topo')
+            . '</div></section>';
+        echo '<section class="adm-bloco"><h2><span class="adm-h-ico">' . adm_icon('coins') . '</span>Resumo financeiro</h2><div class="adm-grade">'
+            . adm_card('wallet', 'R$ ' . number_format($recebido, 2, ',', '.'), 'Recebido (Mercado Pago)')
+            . adm_card('layers', (string)$planosAtivos, 'Planos ativos')
+            . adm_card('tag', 'R$ ' . number_format(pin_top_price(), 2, ',', '.'), 'Fixar no topo')
+            . adm_card('clock', (string)$vencidos, 'Códigos vencidos')
+            . '</div></section>';
+        echo '<section class="adm-bloco"><h2><span class="adm-h-ico">' . adm_icon('bolt') . '</span>Acessos rápidos</h2><div class="adm-rapidos">'
+            . '<a href="?p=admin&aba=codigos">' . adm_icon('ticket') . '<span>Códigos</span></a>'
+            . '<a href="?p=admin&aba=comercial">' . adm_icon('layers') . '<span>Planos</span></a>'
+            . '<a href="?p=admin&aba=configuracoes#banners">' . adm_icon('image') . '<span>Banners</span></a>'
+            . '<a href="?p=admin&aba=configuracoes#destaque">' . adm_icon('star') . '<span>Destaque</span></a>'
+            . '<a href="?p=admin&aba=comercial#fixar">' . adm_icon('pin2') . '<span>Fixar no topo</span></a>'
+            . '<a href="?p=admin&aba=visao#indicadores">' . adm_icon('chart') . '<span>Análises</span></a>'
+            . '</div></section>';
+        echo '</main></body></html>'; exit;
+    }
+    if ($aba === 'configuracoes') {
+    echo '<section class="admin-box adm-secao" id="destaque"><h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form></section>';
+    }
+    if ($aba === 'comercial') {
+    echo '<section class="admin-box adm-secao" id="fixar"><h2>Resumo financeiro</h2><p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong> · Planos ativos: <strong>' . $planosAtivos . '</strong> · Códigos vencidos: <strong>' . $vencidos . '</strong></p>';
+    echo '<h2>Extra: Fixar no topo</h2><p class="mini">Valor do extra cobrado junto com o plano quando a pessoa marca “Fixar no topo” na página Divulgue. O código dela entra no carrossel de destaque da inicial, depois do seu.</p><form method="post" class="plan-edit"><input type="hidden" name="act" value="pin_price"><label>R$ <input name="pin_price" value="' . number_format(pin_top_price(), 2, '.', '') . '" size="6"></label><button type="submit">Salvar valor do extra</button></form></section>';
+    }
+    if ($aba === 'configuracoes') {
+    echo '<section class="admin-box adm-secao" id="banners"><h2>Banners do carrossel da inicial</h2><p class="mini">O carrossel fica no topo da página inicial, no lugar do título antigo. Banner ativo aparece no ar; use as setas pra ordenar.</p>';
     echo '<form method="post" enctype="multipart/form-data" class="plan-edit"><input type="hidden" name="act" value="banner_upload"><input type="file" name="banner" accept="image/webp,image/jpeg,image/png,image/gif" required><input name="link" placeholder="Link opcional (https://...)"><button type="submit">Enviar banner novo</button></form>';
     foreach (all_banners() as $b) {
         echo '<div class="admin-item banner-item"><img src="' . $base . '/assets/banners/' . h($b['image']) . '" alt="Banner" width="180" height="95" loading="lazy" style="border-radius:10px;object-fit:cover">'
@@ -346,17 +430,24 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
             . '<form method="post"><input type="hidden" name="act" value="banner_down"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit" aria-label="Descer">↓</button></form>'
             . '<form method="post" onsubmit="return confirm(\'Excluir este banner?\')"><input type="hidden" name="act" value="banner_delete"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit">Excluir</button></form></div>';
     }
-    echo '<h2>Planos / pacotes</h2>';
+    echo '</section>';
+    }
+    if ($aba === 'comercial') {
+    echo '<section class="admin-box adm-secao"><h2>Planos / pacotes</h2>';
     foreach ($allPlans as $pl) {
         echo '<form method="post" class="plan-edit"><input type="hidden" name="act" value="plan_save"><input type="hidden" name="id" value="' . (int)$pl['id'] . '"><input name="name" value="' . h($pl['name']) . '"><input name="price" value="' . number_format((float)$pl['price'], 2, '.', '') . '" size="6"><input name="duration_value" type="number" min="1" value="' . (int)$pl['duration_value'] . '" size="4"><select name="duration_unit"><option value="days"' . ($pl['duration_unit'] === 'days' ? ' selected' : '') . '>dias</option><option value="hours"' . ($pl['duration_unit'] === 'hours' ? ' selected' : '') . '>horas</option></select><label><input type="checkbox" name="active" ' . ($pl['active'] ? 'checked' : '') . '> ativo</label><button type="submit">Salvar</button></form>';
     }
     echo '<form method="post" class="plan-edit"><input type="hidden" name="act" value="plan_save"><input type="hidden" name="id" value="0"><input name="name" placeholder="Novo plano" required><input name="price" placeholder="0.00" size="6" required><input name="duration_value" type="number" min="1" value="1" size="4"><select name="duration_unit"><option value="days">dias</option><option value="hours">horas</option></select><label><input type="checkbox" name="active" checked> ativo</label><button type="submit">Criar plano</button></form>';
-    echo '<h2>Códigos ativos (' . count($ativos) . ')</h2><div class="admin-lista">';
+    echo '</section>';
+    }
+    if ($aba === 'codigos') {
+    echo '<section class="admin-box adm-secao"><h2>Códigos ativos (' . count($ativos) . ')</h2><div class="admin-lista">';
     foreach ($ativos as $c) echo '<div class="admin-item"><strong>' . h($c['code']) . '</strong> <span>' . h($c['source']) . (!empty($c['pinned']) ? ' · <strong>fixado no topo</strong>' : '') . ($c['expires_at'] ? ' · vence ' . h($c['expires_at']) : '') . ' · ok ' . (int)$c['votes_ok'] . ' / não ' . (int)$c['votes_bad'] . '</span><form method="post"><input type="hidden" name="act" value="code_hide"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit">Tirar do ar</button></form></div>';
     echo '</div><h2>Códigos vencidos / fora da lista</h2><div class="admin-lista">';
     foreach ($outros as $c) echo '<div class="admin-item"><strong>' . h($c['code']) . '</strong> <span>' . h($c['status']) . '</span><form method="post"><input type="hidden" name="act" value="code_show"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit">Voltar ao ar</button></form></div>';
     echo '</div></section>';
-    foot_html(); exit;
+    }
+    echo '</main></body></html>'; exit;
 }
 
 // ---------- 404 ----------
