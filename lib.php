@@ -343,8 +343,11 @@ function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $paye
         // Sem chave Pix na conta, a Orders API recusa o Pix: o passo
         // exato pro dono e cadastrar uma chave Pix na conta do
         // Mercado Pago (app/site do MP > Pix > Minhas chaves).
-        if (stripos($det, 'pix') !== false && (stripos($det, 'key') !== false || stripos($det, 'chave') !== false || stripos($det, 'not found') !== false || stripos($det, 'collector') !== false)) {
-            $det .= ' | ACAO DO DONO: cadastrar uma CHAVE PIX na conta do Mercado Pago (app do Mercado Pago > Pix > Minhas chaves > Cadastrar chave) e tentar de novo.';
+        // Pedido 112: a deteccao e ampla de proposito — qualquer recusa
+        // da order que mencione Pix (codigo ou mensagem do erro) recebe
+        // o passo exato da chave Pix, pra o admin nunca ficar no escuro.
+        if (stripos($det, 'pix') !== false) {
+            $det .= ' | ACAO DO DONO: verificar/cadastrar uma CHAVE PIX na conta do Mercado Pago (app do Mercado Pago > Pix > Minhas chaves > Cadastrar chave Pix — pode ser e-mail, celular, CPF ou chave aleatoria, na MESMA conta do Access Token de producao) e gerar um novo Pix na pagina Divulgue.';
         }
         $GLOBALS['mp_last_error'] = $det;
         try { set_setting('mp_last_error', substr($det, 0, 400)); } catch (Throwable $e) {}

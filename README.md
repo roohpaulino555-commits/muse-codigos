@@ -14,7 +14,7 @@ Site de divulgação de códigos de convite do Muse (PHP + SQLite/MySQL, sem dep
 Copie `config.example.php` para `config.php` no servidor e ajuste:
 - `site_url` — endereço público (subdomínio gratuito da Hostinger). Tudo deriva dele.
 - `featured_code` — código de destaque inicial do dono: `6OE4GR` (depois editável no admin).
-- `mp_access_token` — Access Token do Mercado Pago, colado direto no servidor pelo dono.
+- `mp_access_token` — Access Token de PRODUÇÃO do Mercado Pago (Checkout Transparente/Orders API, pedido 112), colado direto no servidor pelo dono ou salvo pela tela do admin (configurações > Pagamento Pix). Exige CHAVE PIX cadastrada na mesma conta do Mercado Pago e o webhook da aplicação do MP (tópico "order"/Pedidos) apontando pra `webhook.php` deste site — a Orders API não aceita `notification_url` no corpo; sem o webhook cadastrado, a confirmação cai só pela consulta automática da página de pagamento enquanto ela estiver aberta.
 - `gsc_verification` — tag do Google Search Console.
 
 ## Conteúdo inicial
