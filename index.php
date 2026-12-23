@@ -119,8 +119,9 @@ if ($p === 'divulgue') {
     echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><h2>Escolha o plano</h2><div class="grade">';
     foreach ($plans as $pl) {
         $durTxt = plan_label($pl) . ' no ar';
-        // nome do plano ja costuma trazer a duracao ("1 dia no ar"): nao repetir
-        $spanDur = ($pl['name'] !== $durTxt) ? '<span>' . h($durTxt) . '</span>' : '';
+        // duracao uma vez so: comparacao normalizada (trim/caixa/espacos) e tambem quando o nome apenas contem a duracao
+        $nomeNorm = preg_replace('/\s+/', ' ', mb_strtolower(trim((string)$pl['name'])));
+        $spanDur = (strpos($nomeNorm, mb_strtolower(plan_label($pl))) !== false) ? '' : '<span>' . h($durTxt) . '</span>';
         echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong>' . $spanDur . '<span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
     }
     echo '</div><button class="btn-divulgue" type="submit">Pagar no Mercado Pago e divulgar</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p></form>';
