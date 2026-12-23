@@ -71,7 +71,25 @@ if ($p === 'home') {
     $ld = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faq)];
     $ws = ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'Muse Códigos', 'url' => $base . '/', 'inLanguage' => 'pt-BR', 'description' => 'Códigos de convite do Muse funcionando, compartilhados pela comunidade, com a regra das 48 horas explicada.'];
     head_html('Código Muse: códigos de convite do Muse funcionando | Muse Códigos', 'Pegue um código de convite do Muse que está funcionando, copie com um clique e ganhe tokens. Veja a regra das 48 horas e como resgatar no app ou em muse.ai.', '/', '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($ws, JSON_UNESCAPED_UNICODE) . '</script>');
-    echo '<section class="hero"><h1>Ganhe 1 bilhão de tokens agora!</h1><p class="sub">Pegue um <strong>código de convite do Muse</strong>, copie com um clique e resgate no app. Simples assim.</p></section>';
+    echo '<h1 class="sr-only">Código Muse: códigos de convite do Muse funcionando</h1>';
+    // Carrossel de banners (pedido 82): substitui o titulo/subtitulo do topo.
+    // Banners ativos vem do admin; passa sozinho, da pra deslizar e tem bolinhas.
+    $banners = active_banners();
+    if ($banners) {
+        echo '<section class="carrossel" id="carrossel" aria-label="Banners em destaque"><div class="carrossel-trilha">';
+        foreach ($banners as $i => $b) {
+            $img = '<img src="' . $base . '/assets/banners/' . h($b['image']) . '" alt="Banner Muse Códigos" width="1200" height="630" loading="' . ($i === 0 ? 'eager' : 'lazy') . '" decoding="async">';
+            echo '<div class="carrossel-slide">' . ($b['link'] !== '' ? '<a href="' . h($b['link']) . '">' . $img . '</a>' : $img) . '</div>';
+        }
+        echo '</div>';
+        if (count($banners) > 1) {
+            echo '<div class="carrossel-bolinhas">';
+            foreach ($banners as $i => $b) echo '<button type="button" class="bolinha' . ($i === 0 ? ' ativa' : '') . '" data-slide="' . $i . '" aria-label="Banner ' . ($i + 1) . '"></button>';
+            echo '</div>';
+        }
+        echo '</section>';
+        if (count($banners) > 1) echo '<script>(function(){var c=document.getElementById("carrossel"),t=c.querySelector(".carrossel-trilha"),s=c.querySelectorAll(".carrossel-slide"),d=c.querySelectorAll(".bolinha"),i=0,tm;function go(n){i=(n+s.length)%s.length;t.style.transform="translateX(-"+(i*100)+"%)";d.forEach(function(b,k){b.classList.toggle("ativa",k===i)});}function auto(){clearInterval(tm);tm=setInterval(function(){go(i+1)},5000);}d.forEach(function(b){b.addEventListener("click",function(){go(+b.dataset.slide);auto();});});var x0=null;c.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;},{passive:true});c.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)go(i+(dx<0?1:-1));x0=null;auto();},{passive:true});auto();})();</script>';
+    }
     echo '<section class="destaque"><div class="destaque-personagem">' . char_svg('DESTAQUE' . featured_code(), 120) . '</div><div class="destaque-info"><span class="selo-dourado">Código em destaque</span><div class="codigo-destaque">' . h(featured_code()) . '</div><button class="btn-copiar grande" onclick="copiar(this,\'' . h(featured_code()) . '\')">Copiar código</button></div></section>';
     echo '<div class="cta-divulgue"><a class="btn-divulgue" href="' . $base . '/?p=divulgue">Divulgue seu link aqui</a><p>Tem um código sobrando? Coloque ele na lista e ajude mais gente a ganhar tokens.</p></div>';
     echo '<section class="regras"><h2>Antes de resgatar: a regra das 48 horas</h2><p><strong>Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.</strong></p><p>Como resgatar — no app do Muse: <strong>Configurações &gt; Resgatar código de convite</strong>. Em muse.ai: <strong>Configurações &gt; Geral &gt; Uso &gt; Resgatar código</strong>.</p><p>O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido. Cada código tem limite de resgates (cerca de 20 a 30), então se um não funcionar, tente o próximo da lista.</p></section>';
@@ -247,6 +265,41 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
             if ($id > 0) db()->prepare("UPDATE plans SET name=?, price=?, duration_value=?, duration_unit=?, active=? WHERE id=?")->execute([$nm, $pr, $dv, $du, $ac, $id]);
             else db()->prepare("INSERT INTO plans (name, price, duration_value, duration_unit, active) VALUES (?,?,?,?,?)")->execute([$nm, $pr, $dv, $du, $ac]);
         }
+        if ($act === 'banner_upload' && isset($_FILES['banner']) && $_FILES['banner']['error'] === UPLOAD_ERR_OK) {
+            $extOk = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif'];
+            $ext = strtolower(pathinfo($_FILES['banner']['name'], PATHINFO_EXTENSION));
+            $mime = mime_content_type($_FILES['banner']['tmp_name']);
+            if (isset($extOk[$ext]) && $extOk[$ext] === $mime && $_FILES['banner']['size'] <= 3 * 1024 * 1024) {
+                $dirB = __DIR__ . '/assets/banners';
+                if (!is_dir($dirB)) mkdir($dirB, 0775, true);
+                $fname = 'banner-' . date('YmdHis') . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
+                if (move_uploaded_file($_FILES['banner']['tmp_name'], $dirB . '/' . $fname)) {
+                    $ord = (int)db()->query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM banners")->fetchColumn();
+                    db()->prepare("INSERT INTO banners (image, link, active, sort_order) VALUES (?,?,1,?)")->execute([$fname, trim($_POST['link'] ?? ''), $ord]);
+                }
+            }
+        }
+        if ($act === 'banner_link') db()->prepare("UPDATE banners SET link = ? WHERE id = ?")->execute([trim($_POST['link'] ?? ''), (int)$_POST['id']]);
+        if ($act === 'banner_toggle') db()->prepare("UPDATE banners SET active = 1 - active WHERE id = ?")->execute([(int)$_POST['id']]);
+        if ($act === 'banner_delete') {
+            $st = db()->prepare("SELECT image FROM banners WHERE id = ?"); $st->execute([(int)$_POST['id']]);
+            $imgDel = (string)($st->fetchColumn() ?: '');
+            db()->prepare("DELETE FROM banners WHERE id = ?")->execute([(int)$_POST['id']]);
+            if ($imgDel !== '' && $imgDel !== 'banner-ganhe-1-bilhao.webp') { $fDel = __DIR__ . '/assets/banners/' . basename($imgDel); if (is_file($fDel)) unlink($fDel); }
+        }
+        if ($act === 'banner_up' || $act === 'banner_down') {
+            $rowsB = all_banners();
+            foreach ($rowsB as $k => $rb) {
+                if ((int)$rb['id'] === (int)$_POST['id']) {
+                    $j = $act === 'banner_up' ? $k - 1 : $k + 1;
+                    if (isset($rowsB[$j])) {
+                        db()->prepare("UPDATE banners SET sort_order = ? WHERE id = ?")->execute([(int)$rowsB[$j]['sort_order'], (int)$rb['id']]);
+                        db()->prepare("UPDATE banners SET sort_order = ? WHERE id = ?")->execute([(int)$rb['sort_order'], (int)$rowsB[$j]['id']]);
+                    }
+                    break;
+                }
+            }
+        }
         if ($act === 'code_hide') db()->prepare("UPDATE codes SET status='hidden_admin' WHERE id=?")->execute([(int)$_POST['id']]);
         if ($act === 'code_show') db()->prepare("UPDATE codes SET status='active' WHERE id=?")->execute([(int)$_POST['id']]);
         header('Location: ?p=admin'); exit;
@@ -260,6 +313,17 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     echo '<section class="admin-box largo"><div class="admin-topo"><h1>Admin do Muse Códigos</h1><a href="?p=admin&sair=1">Sair</a></div>';
     echo '<p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong></p>';
     echo '<h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form>';
+    echo '<h2>Banners do carrossel da inicial</h2><p class="mini">O carrossel fica no topo da página inicial, no lugar do título antigo. Banner ativo aparece no ar; use as setas pra ordenar.</p>';
+    echo '<form method="post" enctype="multipart/form-data" class="plan-edit"><input type="hidden" name="act" value="banner_upload"><input type="file" name="banner" accept="image/webp,image/jpeg,image/png,image/gif" required><input name="link" placeholder="Link opcional (https://...)"><button type="submit">Enviar banner novo</button></form>';
+    foreach (all_banners() as $b) {
+        echo '<div class="admin-item banner-item"><img src="' . $base . '/assets/banners/' . h($b['image']) . '" alt="Banner" width="180" height="95" loading="lazy" style="border-radius:10px;object-fit:cover">'
+            . '<span>' . h($b['image']) . ' · ' . ($b['active'] ? '<strong>ativo</strong>' : 'inativo') . '</span>'
+            . '<form method="post"><input type="hidden" name="act" value="banner_link"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><input name="link" value="' . h($b['link']) . '" placeholder="Link opcional"><button type="submit">Salvar link</button></form>'
+            . '<form method="post"><input type="hidden" name="act" value="banner_toggle"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit">' . ($b['active'] ? 'Desativar' : 'Ativar') . '</button></form>'
+            . '<form method="post"><input type="hidden" name="act" value="banner_up"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit" aria-label="Subir">↑</button></form>'
+            . '<form method="post"><input type="hidden" name="act" value="banner_down"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit" aria-label="Descer">↓</button></form>'
+            . '<form method="post" onsubmit="return confirm(\'Excluir este banner?\')"><input type="hidden" name="act" value="banner_delete"><input type="hidden" name="id" value="' . (int)$b['id'] . '"><button type="submit">Excluir</button></form></div>';
+    }
     echo '<h2>Planos / pacotes</h2>';
     foreach ($allPlans as $pl) {
         echo '<form method="post" class="plan-edit"><input type="hidden" name="act" value="plan_save"><input type="hidden" name="id" value="' . (int)$pl['id'] . '"><input name="name" value="' . h($pl['name']) . '"><input name="price" value="' . number_format((float)$pl['price'], 2, '.', '') . '" size="6"><input name="duration_value" type="number" min="1" value="' . (int)$pl['duration_value'] . '" size="4"><select name="duration_unit"><option value="days"' . ($pl['duration_unit'] === 'days' ? ' selected' : '') . '>dias</option><option value="hours"' . ($pl['duration_unit'] === 'hours' ? ' selected' : '') . '>horas</option></select><label><input type="checkbox" name="active" ' . ($pl['active'] ? 'checked' : '') . '> ativo</label><button type="submit">Salvar</button></form>';

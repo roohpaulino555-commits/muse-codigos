@@ -30,6 +30,8 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS votes (id $ai, code_id INTEGER NOT NULL, vote TEXT NOT NULL, voter_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, code_text TEXT NOT NULL, plan_id INTEGER NOT NULL, amount REAL NOT NULL, duration_hours INTEGER NOT NULL, mp_preference_id TEXT DEFAULT '', mp_payment_id TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT DEFAULT NULL)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_guard (guard_key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until TEXT DEFAULT NULL)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS banners (id $ai, image TEXT NOT NULL, link TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    seed_banners($pdo);
     seed_defaults($pdo);
     return $pdo;
 }
@@ -50,6 +52,20 @@ function seed_defaults(PDO $pdo): void {
     }
     $st = $pdo->prepare("INSERT OR IGNORE INTO settings (skey, svalue) VALUES ('featured_code', ?)");
     $st->execute([cfg()['featured_code']]);
+}
+
+function seed_banners(PDO $pdo): void {
+    $n = (int)$pdo->query("SELECT COUNT(*) FROM banners")->fetchColumn();
+    if ($n === 0) {
+        // Banner aprovado pelo dono em 2026-12-23 (pedido 82): entra ativo no carrossel.
+        $pdo->prepare("INSERT INTO banners (image, link, active, sort_order) VALUES ('banner-ganhe-1-bilhao.webp', '', 1, 0)")->execute();
+    }
+}
+function active_banners(): array {
+    return db()->query("SELECT * FROM banners WHERE active = 1 ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+}
+function all_banners(): array {
+    return db()->query("SELECT * FROM banners ORDER BY sort_order ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function setting(string $k, string $def = ''): string {
