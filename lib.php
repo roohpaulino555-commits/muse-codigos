@@ -12,6 +12,35 @@ function cfg(): array {
 function site_url(): string { return rtrim(cfg()['site_url'], '/'); }
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
+// Pedido 87 (bug: preco do plano nao salvava): o banco SQLite ficava em
+// data/ DENTRO da pasta do site, e a publicacao da hospedagem substitui
+// essa pasta — o arquivo do banco era apagado e o site renascia do zero
+// (precos padrao, senha do dono e votos sumiam). Agora o banco vive um
+// nivel ACIMA da pasta do site, onde a publicacao nao mexe, com migracao
+// automatica do arquivo antigo na primeira leitura. Se o nivel acima nao
+// for gravavel, cai pro comportamento antigo (data/ dentro do site).
+function sqlite_path(): string {
+    $outside = dirname(__DIR__) . '/muse-codigos-data';
+    if (!is_dir($outside)) { @mkdir($outside, 0775, true); }
+    if (is_dir($outside) && is_writable($outside)) {
+        $new = $outside . '/musecodigos.sqlite';
+        $old = __DIR__ . '/data/musecodigos.sqlite';
+        if (!file_exists($new) && file_exists($old)) { @copy($old, $new); }
+        if (file_exists($new) ? is_writable($new) : true) return $new;
+    }
+    $dir = __DIR__ . '/data';
+    if (!is_dir($dir)) mkdir($dir, 0775, true);
+    return $dir . '/musecodigos.sqlite';
+}
+// Preco digitado pelo dono em qualquer formato brasileiro: "7", "7,5",
+// "7,50", "7.50", "R$ 7,50", "1.234,56" — sempre vira o numero certo.
+function parse_price(string $s): float {
+    $s = trim(str_replace(['R$', ' '], '', $s));
+    if (str_contains($s, ',')) $s = str_replace('.', '', $s);
+    $s = str_replace(',', '.', $s);
+    return (float)$s;
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo !== null) return $pdo;
@@ -19,9 +48,7 @@ function db(): PDO {
     if (!empty($c['db_name'])) {
         $pdo = new PDO("mysql:host={$c['db_host']};dbname={$c['db_name']};charset=utf8mb4", $c['db_user'], $c['db_pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     } else {
-        $dir = __DIR__ . '/data';
-        if (!is_dir($dir)) mkdir($dir, 0775, true);
-        $pdo = new PDO('sqlite:' . $dir . '/musecodigos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo = new PDO('sqlite:' . sqlite_path(), null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     }
     $ai = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? 'INT PRIMARY KEY AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $pdo->exec("CREATE TABLE IF NOT EXISTS settings (skey TEXT PRIMARY KEY, svalue TEXT NOT NULL DEFAULT '')");
@@ -125,8 +152,10 @@ function setting(string $k, string $def = ''): string {
     return $v === false ? $def : (string)$v;
 }
 function set_setting(string $k, string $v): void {
-    $st = db()->prepare("INSERT INTO settings (skey, svalue) VALUES (?, ?) ON CONFLICT(skey) DO UPDATE SET svalue = excluded.svalue");
-    try { $st->execute([$k, $v]); } catch (PDOException $e) {
+    try {
+        $st = db()->prepare("INSERT INTO settings (skey, svalue) VALUES (?, ?) ON CONFLICT(skey) DO UPDATE SET svalue = excluded.svalue");
+        $st->execute([$k, $v]);
+    } catch (Throwable $e) {
         $st = db()->prepare("INSERT INTO settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)");
         $st->execute([$k, $v]);
     }

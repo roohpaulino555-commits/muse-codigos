@@ -317,14 +317,35 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = $_POST['act'] ?? '';
         if ($act === 'featured') set_setting('featured_code', strtoupper(trim($_POST['featured'] ?? featured_code())));
-        if ($act === 'pin_price') { $pv = (float)str_replace(',', '.', $_POST['pin_price'] ?? '10'); if ($pv > 0) set_setting('pin_top_price', number_format($pv, 2, '.', '')); }
+        if ($act === 'pin_price') {
+            $pv = parse_price((string)($_POST['pin_price'] ?? ''));
+            if ($pv > 0) {
+                set_setting('pin_top_price', number_format($pv, 2, '.', ''));
+                // Pedido 87: confere a gravacao relendo do banco; nunca some em silencio.
+                $_SESSION['admin_flash'] = abs(pin_top_price() - $pv) < 0.005
+                    ? 'Valor do extra “Fixar no topo” salvo: R$ ' . number_format($pv, 2, ',', '.') . '.'
+                    : 'ERRO: o valor do extra NÃO foi gravado. Tente de novo.';
+            } else $_SESSION['admin_flash'] = 'ERRO: valor do extra inválido — nada foi alterado.';
+        }
         if ($act === 'plan_save') {
             $id = (int)($_POST['id'] ?? 0);
-            $nm = trim($_POST['name'] ?? 'Plano'); $pr = (float)str_replace(',', '.', $_POST['price'] ?? '0');
+            $nm = trim($_POST['name'] ?? 'Plano'); if ($nm === '') $nm = 'Plano';
+            $pr = parse_price((string)($_POST['price'] ?? ''));
             $dv = max(1, (int)($_POST['duration_value'] ?? 1)); $du = ($_POST['duration_unit'] ?? 'days') === 'hours' ? 'hours' : 'days';
             $ac = isset($_POST['active']) ? 1 : 0;
-            if ($id > 0) db()->prepare("UPDATE plans SET name=?, price=?, duration_value=?, duration_unit=?, active=? WHERE id=?")->execute([$nm, $pr, $dv, $du, $ac, $id]);
-            else db()->prepare("INSERT INTO plans (name, price, duration_value, duration_unit, active) VALUES (?,?,?,?,?)")->execute([$nm, $pr, $dv, $du, $ac]);
+            if ($pr <= 0) {
+                $_SESSION['admin_flash'] = 'ERRO: preço inválido — o plano NÃO foi alterado. Digite um valor maior que zero (ex.: 7,50).';
+            } else {
+                if ($id > 0) db()->prepare("UPDATE plans SET name=?, price=?, duration_value=?, duration_unit=?, active=? WHERE id=?")->execute([$nm, $pr, $dv, $du, $ac, $id]);
+                else { db()->prepare("INSERT INTO plans (name, price, duration_value, duration_unit, active) VALUES (?,?,?,?,?)")->execute([$nm, $pr, $dv, $du, $ac]); $id = (int)db()->lastInsertId(); }
+                // Pedido 87: rele o plano do banco na hora — o que vale e o que
+                // foi gravado de verdade, e o dono ve a confirmacao na tela.
+                $chk = db()->prepare("SELECT price FROM plans WHERE id=?"); $chk->execute([$id]);
+                $saved = $chk->fetchColumn();
+                $_SESSION['admin_flash'] = ($saved !== false && abs((float)$saved - $pr) < 0.005)
+                    ? 'Plano salvo: ' . $nm . ' — R$ ' . number_format($pr, 2, ',', '.') . ' (' . $dv . ' ' . ($du === 'hours' ? 'hora(s)' : 'dia(s)') . ($ac ? ', ativo' : ', desativado') . '). Já está valendo na página Divulgue e no checkout.'
+                    : 'ERRO: o plano NÃO foi gravado. Tente de novo.';
+            }
         }
         if ($act === 'banner_upload' && isset($_FILES['banner']) && $_FILES['banner']['error'] === UPLOAD_ERR_OK) {
             $extOk = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif'];
@@ -388,6 +409,12 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     echo '<nav class="adm-abas">';
     foreach ($abas as $k => $v) echo '<a class="adm-aba' . ($aba === $k ? ' ativa' : '') . '" href="?p=admin&aba=' . $k . '">' . adm_icon($v[0]) . '<span>' . $v[1] . '</span></a>';
     echo '</nav>';
+    // Confirmacao visivel de gravacao (pedido 87): salvar nunca e silencioso.
+    if (!empty($_SESSION['admin_flash'])) {
+        $flash = (string)$_SESSION['admin_flash']; unset($_SESSION['admin_flash']);
+        $isErr = str_starts_with($flash, 'ERRO');
+        echo '<p style="margin:14px auto;max-width:860px;padding:12px 16px;border-radius:12px;font-weight:600;' . ($isErr ? 'background:#ffe3e3;color:#8f1d1d;border:1px solid #f3b1b1' : 'background:#e2f7e3;color:#14571c;border:1px solid #a9dcab') . '">' . h($flash) . '</p>';
+    }
     if ($aba === 'visao') {
         echo '<section class="adm-bloco" id="indicadores"><div class="adm-bloco-topo"><h2><span class="adm-h-ico">' . adm_icon('chart') . '</span>Principais indicadores</h2><form method="get" class="adm-periodo"><input type="hidden" name="p" value="admin"><input type="hidden" name="aba" value="visao"><select name="periodo" onchange="this.form.submit()" aria-label="Período"><option value="7"' . ($periodo === 7 ? ' selected' : '') . '>Últimos 7 dias</option><option value="30"' . ($periodo === 30 ? ' selected' : '') . '>Últimos 30 dias</option><option value="0"' . ($periodo === 0 ? ' selected' : '') . '>Todo o período</option></select></form></div><div class="adm-grade">'
             . adm_card('ticket', (string)count($ativos), 'Códigos no ar')
