@@ -127,3 +127,11 @@ footer{text-align:center;padding:28px 16px;color:#5a748f;font-size:14px}
 .adm-ico svg{width:26px!important;height:26px!important}
 .adm-rapidos a svg{width:28px!important;height:28px!important}
 .adm-wave{height:34px!important;max-height:34px}
+
+/* Pedido 110: pagina de pagamento Pix propria (design do site) */
+.pix-box{background:#fff;border:2px solid #bfe3ff;border-radius:24px;padding:24px 20px;margin:16px 0;text-align:center;box-shadow:0 8px 20px rgba(11,107,203,.08)}
+.pix-box h1{font-size:clamp(24px,6vw,34px);color:#0b5fae;margin:4px 0 10px}
+.pix-qr{display:block;margin:14px auto;width:264px;height:264px;max-width:80vw;aspect-ratio:1;background:#fff;border:2px solid #d5edff;border-radius:16px;padding:8px}
+.pix-copia-label{display:block;text-align:left;font-weight:600;margin:14px auto 10px;max-width:560px}
+.pix-copia-label textarea{width:100%;margin-top:6px;padding:11px;border:2px solid #bfe3ff;border-radius:12px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;resize:none;background:#f2faff;color:#17324f}
+.pix-status{margin:16px 0 4px;font-weight:700;color:#0b5fae}
