@@ -252,7 +252,7 @@ if ($p === 'divulgue') {
                 else {
                     $pix = mp_create_pix($plan, $codeText, !empty($_POST['fixar_topo']), $email);
                     if ($pix) { header('Location: ' . $base . '/?p=pagamento&id=' . $pix['id'] . '&k=' . $pix['token']); exit; }
-                    $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.' . (mp_last_error() !== '' ? ' (detalhe técnico: ' . mp_last_error() . ')' : '');
+                    $msg = 'O pagamento está sendo configurado. Volte em instantes — seu código entra no ar assim que o pagamento for confirmado.';
                 }
             }
         }
@@ -406,6 +406,11 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $act = $_POST['act'] ?? '';
         if ($act === 'featured') set_setting('featured_code', strtoupper(trim($_POST['featured'] ?? featured_code())));
+        if ($act === 'mp_token_save') {
+            $tk = trim((string)($_POST['mp_token'] ?? ''));
+            if ($tk !== '') { set_setting('mp_token', $tk); $_SESSION['admin_flash'] = 'Credencial de pagamento salva. O checkout Pix já pode gerar pagamentos.'; }
+            else $_SESSION['admin_flash'] = 'ERRO: credencial vazia — nada foi alterado.';
+        }
         if ($act === 'pin_price') {
             $pv = parse_price((string)($_POST['pin_price'] ?? ''));
             if ($pv > 0) {
@@ -473,7 +478,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
         }
         if ($act === 'code_hide') db()->prepare("UPDATE codes SET status='hidden_admin' WHERE id=?")->execute([(int)$_POST['id']]);
         if ($act === 'code_show') db()->prepare("UPDATE codes SET status='active' WHERE id=?")->execute([(int)$_POST['id']]);
-        $abaMap = ['featured' => 'configuracoes', 'pin_price' => 'comercial', 'plan_save' => 'comercial', 'banner_upload' => 'configuracoes', 'banner_link' => 'configuracoes', 'banner_toggle' => 'configuracoes', 'banner_delete' => 'configuracoes', 'banner_up' => 'configuracoes', 'banner_down' => 'configuracoes', 'code_hide' => 'codigos', 'code_show' => 'codigos'];
+        $abaMap = ['featured' => 'configuracoes', 'mp_token_save' => 'configuracoes', 'pin_price' => 'comercial', 'plan_save' => 'comercial', 'banner_upload' => 'configuracoes', 'banner_link' => 'configuracoes', 'banner_toggle' => 'configuracoes', 'banner_delete' => 'configuracoes', 'banner_up' => 'configuracoes', 'banner_down' => 'configuracoes', 'code_hide' => 'codigos', 'code_show' => 'codigos'];
         header('Location: ?p=admin&aba=' . ($abaMap[$act] ?? 'visao')); exit;
     }
     process_expiry();
@@ -529,6 +534,9 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     }
     if ($aba === 'configuracoes') {
     echo '<section class="admin-box adm-secao" id="destaque"><h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form></section>';
+    $mpOk = mp_token() !== '';
+    $mpErr = setting('mp_last_error', '');
+    echo '<section class="admin-box adm-secao" id="pagamento"><h2>Pagamento Pix (checkout próprio)</h2><p>Status da credencial: <strong>' . ($mpOk ? 'configurada' : 'NÃO configurada — o Pix não gera enquanto estiver vazia') . '</strong></p>' . ($mpErr !== '' ? '<p class="mini">Último erro ao gerar Pix: ' . h($mpErr) . '</p>' : '') . '<form method="post"><input type="hidden" name="act" value="mp_token_save"><label>Access Token do pagamento (colado aqui, direto nesta tela — nunca aparece de volta)<input type="password" name="mp_token" autocomplete="off" placeholder="Cole a credencial e salve"></label> <button type="submit">Salvar credencial</button></form></section>';
     }
     if ($aba === 'comercial') {
     echo '<section class="admin-box adm-secao" id="fixar"><h2>Resumo financeiro</h2><p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong> · Planos ativos: <strong>' . $planosAtivos . '</strong> · Códigos vencidos: <strong>' . $vencidos . '</strong></p>';
