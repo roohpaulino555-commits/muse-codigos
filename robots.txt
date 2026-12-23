@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /?p=admin
+Disallow: /data/
+Disallow: /config.php
+
+Sitemap: https://muse-codigos.hostingersite.com/sitemap.xml

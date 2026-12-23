@@ -1,0 +1,11 @@
+RewriteEngine On
+# HTTPS forcado
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# sitemap amigavel
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+# bloquear arquivos internos
+<FilesMatch "^(config\.php|config\.example\.php|lib\.php)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes

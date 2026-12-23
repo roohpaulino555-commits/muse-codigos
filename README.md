@@ -1,0 +1,22 @@
+# Muse Códigos
+
+Site de divulgação de códigos de convite do Muse (PHP + SQLite/MySQL, sem dependências).
+
+## Estrutura
+- `index.php` — rotas: home (`/`), `?p=divulgue`, guias (`?p=guia-como-usar`, `?p=guia-48-horas`, `?p=guia-como-conseguir`), admin (`?p=admin`, setup em `?p=admin-setup`, recuperação em `?p=admin-recover`), voto (`?p=votar`) e 404 real.
+- `lib.php` — banco, planos, códigos, votos, personagem SVG gerado por código, checkout Mercado Pago, trava de login.
+- `webhook.php` — confirmação do Mercado Pago com conferência de valor/plano/pedido antes de ativar; expiração automática pelo prazo comprado (dias ou horas).
+- `sitemap.php` (servido como `/sitemap.xml`), `robots.txt`, `.htaccess` (HTTPS forçado, config/dados bloqueados).
+
+## Configuração (um lugar só)
+Copie `config.example.php` para `config.php` no servidor e ajuste:
+- `site_url` — endereço público (subdomínio gratuito da Hostinger). Tudo deriva dele.
+- `featured_code` — código de destaque inicial do dono: `6OE4GR` (depois editável no admin).
+- `mp_access_token` — Access Token do Mercado Pago, colado direto no servidor pelo dono.
+- `gsc_verification` — tag do Google Search Console.
+
+## Conteúdo inicial
+21 códigos reais garimpados (origem interna em codigos-garimpados.md, nunca exibida no site). Esgotados IABD26 e K64ZNI fora da lista.
+
+## Admin
+Só do dono (e-mail em `owner_email`). A senha é criada por ele na tela `?p=admin-setup`; a recuperação é por código único mostrado uma vez na criação, em `?p=admin-recover`, sem depender de e-mail. Conta comum/visitante nunca entra. Login trava por 15 min após 5 erros.
