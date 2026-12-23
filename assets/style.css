@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains%20Mono:wght@700;800&display=swap');
 *{box-sizing:border-box}html,body{margin:0;padding:0;overflow-x:hidden}
 body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:linear-gradient(180deg,#eaf6ff,#f7fcff 40%,#fff);color:#17324f}
 a{color:#0b6bcb}
@@ -109,3 +108,9 @@ footer{text-align:center;padding:28px 16px;color:#5a748f;font-size:14px}
 .adm-rapidos a svg{width:28px;height:28px;color:#0b6bcb}
 .adm-secao{margin:0 0 18px}
 @media(max-width:560px){.adm-rapidos{grid-template-columns:repeat(3,1fr)}.adm-aba{font-size:12px;padding:12px 2px 9px}.adm-grade{grid-template-columns:1fr 1fr}}
+
+.hero-h1{font-size:clamp(26px,6vw,40px);line-height:1.15;color:#0b5fae;text-align:center;margin:14px 0 4px}
+.hero-sub{text-align:center;color:#3d5a76;font-size:16px;margin:0 0 8px}
+.migalha{font-size:13px;color:#5a748f;margin:4px 0 10px}
+.migalha a{color:#0b6bcb}
+.destaque-personagem img,.personagem-img.destaque-img{height:auto}
