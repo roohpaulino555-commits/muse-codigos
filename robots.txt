@@ -3,7 +3,10 @@ Allow: /
 Disallow: /?p=admin
 Disallow: /?p=admin-setup
 Disallow: /?p=admin-recover
+Disallow: /?p=votar
+Disallow: /?p=track-copy
 Disallow: /data/
 Disallow: /config.php
+Disallow: /webhook.php
 
 Sitemap: https://seasoned-cornflowerblue-opossum-11.hostingersite.com/sitemap.xml

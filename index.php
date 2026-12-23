@@ -19,14 +19,20 @@ function head_html(string $title, string $desc, string $path, string $extra = ''
     echo '<title>' . h($title) . '</title><meta name="description" content="' . h($desc) . '">';
     if ($noindex) echo '<meta name="robots" content="noindex, nofollow">';
     echo '<meta name="theme-color" content="#57b6f0">';
-    if (!$noindex) echo '<link rel="canonical" href="' . h($url) . '">';
+    if (!$noindex) {
+        echo '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">';
+        echo '<link rel="canonical" href="' . h($url) . '">';
+        echo '<link rel="alternate" hreflang="pt-BR" href="' . h($url) . '"><link rel="alternate" hreflang="x-default" href="' . h($url) . '">';
+    }
     echo '<meta property="og:title" content="' . h($title) . '"><meta property="og:description" content="' . h($desc) . '"><meta property="og:type" content="website">';
     if (!$noindex) echo '<meta property="og:url" content="' . h($url) . '">';
-    echo '<meta property="og:image" content="' . $base . '/assets/logo.webp"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Muse Códigos">';
-    echo '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . h($title) . '"><meta name="twitter:description" content="' . h($desc) . '"><meta name="twitter:image" content="' . $base . '/assets/logo.webp">';
+    echo '<meta property="og:image" content="' . $base . '/assets/logo.webp"><meta property="og:image:secure_url" content="' . $base . '/assets/logo.webp"><meta property="og:image:type" content="image/webp"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Muse Códigos — códigos de convite do Muse"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Muse Códigos">';
+    echo '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . h($title) . '"><meta name="twitter:description" content="' . h($desc) . '"><meta name="twitter:image" content="' . $base . '/assets/logo.webp"><meta name="twitter:image:alt" content="Muse Códigos — códigos de convite do Muse">';
     if ($gsc !== '') echo $gsc;
-    echo '<link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css">' . $extra . '</head><body>';
-    echo '<header class="topo"><a href="' . $base . '/"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos" width="220" height="64" class="logo" fetchpriority="high" decoding="async"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
+    echo '<link rel="sitemap" type="application/xml" title="Sitemap" href="' . $base . '/sitemap.xml">';
+    echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&display=swap">';
+    echo '<link rel="icon" type="image/webp" sizes="512x512" href="' . $base . '/assets/icon.webp"><link rel="apple-touch-icon" sizes="180x180" href="' . $base . '/assets/icon-180.png"><link rel="stylesheet" href="' . $base . '/assets/style.css">' . $extra . '</head><body>';
+    echo '<header class="topo"><a href="' . $base . '/" aria-label="Muse Códigos — página inicial"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos — códigos de convite do Muse" width="107" height="56" class="logo" fetchpriority="high" decoding="async"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
 }
 function foot_html(): void {
     global $base;
@@ -109,16 +115,20 @@ if ($p === 'home') {
         ['Quantos tokens eu ganho?', 'O prêmio depende da oferta atual de cada conta no Muse — por isso nenhum valor fixo é prometido aqui. Confira a oferta na sua conta ao resgatar.'],
     ];
     $ld = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faq)];
-    $ws = ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'Muse Códigos', 'url' => $base . '/', 'inLanguage' => 'pt-BR', 'description' => 'Códigos de convite do Muse funcionando, compartilhados pela comunidade, com a regra das 48 horas explicada.'];
-    head_html('Código Muse: códigos de convite do Muse funcionando | Muse Códigos', 'Pegue um código de convite do Muse que está funcionando, copie com um clique e ganhe tokens. Veja a regra das 48 horas e como resgatar no app ou em muse.ai.', '/', '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($ws, JSON_UNESCAPED_UNICODE) . '</script>');
-    echo '<h1 class="sr-only">Código Muse: códigos de convite do Muse funcionando</h1>';
+    $org = ['@type' => 'Organization', '@id' => $base . '/#org', 'name' => 'Muse Códigos', 'url' => $base . '/', 'logo' => ['@type' => 'ImageObject', 'url' => $base . '/assets/logo.webp', 'width' => 1200, 'height' => 630], 'description' => 'Códigos de convite do Muse funcionando, compartilhados pela comunidade, com a regra das 48 horas explicada.'];
+    $ws = ['@type' => 'WebSite', '@id' => $base . '/#site', 'name' => 'Muse Códigos', 'url' => $base . '/', 'inLanguage' => 'pt-BR', 'publisher' => ['@id' => $base . '/#org'], 'description' => 'Códigos de convite do Muse funcionando, compartilhados pela comunidade, com a regra das 48 horas explicada.'];
+    $wp = ['@type' => 'WebPage', '@id' => $base . '/#webpage', 'url' => $base . '/', 'name' => 'Código Muse: códigos de convite do Muse funcionando', 'isPartOf' => ['@id' => $base . '/#site'], 'inLanguage' => 'pt-BR', 'dateModified' => date('Y-m-d'), 'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $base . '/assets/banners/banner-ganhe-1-bilhao.webp', 'width' => 1200, 'height' => 630]];
+    $il = ['@type' => 'ItemList', 'name' => 'Códigos de convite do Muse funcionando', 'numberOfItems' => count($codes), 'itemListElement' => array_map(fn($i, $c) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => 'Código de convite do Muse ' . $c['code']], array_keys($codes), $codes)];
+    $graph = ['@context' => 'https://schema.org', '@graph' => [$org, $ws, $wp, $ld, $il]];
+    head_html('Código Muse: códigos de convite do Muse funcionando | Muse Códigos', 'Pegue um código de convite do Muse que está funcionando, copie com um clique e ganhe tokens. Veja a regra das 48 horas e como resgatar no app ou em muse.ai.', '/', '<link rel="preload" as="image" href="' . $base . '/assets/banners/banner-ganhe-1-bilhao.webp" fetchpriority="high"><script type="application/ld+json">' . json_encode($graph, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>');
+    echo '<h1 class="hero-h1">Código Muse: códigos de convite do Muse funcionando</h1><p class="hero-sub">Copie um código, resgate dentro das 48 horas e ganhe tokens no Muse.</p>';
     // Carrossel de banners (pedido 82): substitui o titulo/subtitulo do topo.
     // Banners ativos vem do admin; passa sozinho, da pra deslizar e tem bolinhas.
     $banners = active_banners();
     if ($banners) {
         echo '<section class="carrossel" id="carrossel" aria-label="Banners em destaque"><div class="carrossel-trilha">';
         foreach ($banners as $i => $b) {
-            $img = '<img src="' . $base . '/assets/banners/' . h($b['image']) . '" alt="Banner Muse Códigos" width="1200" height="630" loading="' . ($i === 0 ? 'eager' : 'lazy') . '" decoding="async">';
+            $img = '<img src="' . $base . '/assets/banners/' . h($b['image']) . '" alt="Ganhe tokens no Muse com um código de convite — Muse Códigos" width="1200" height="630" loading="' . ($i === 0 ? 'eager' : 'lazy') . '"' . ($i === 0 ? ' fetchpriority="high"' : '') . ' decoding="async">';
             echo '<div class="carrossel-slide">' . ($b['link'] !== '' ? '<a href="' . h($b['link']) . '">' . $img . '</a>' : $img) . '</div>';
         }
         echo '</div>';
@@ -185,7 +195,19 @@ if ($p === 'divulgue') {
             }
         }
     }
-    head_html('Divulgue seu código do Muse | Muse Códigos', 'Divulgue seu código de convite do Muse: escolha o plano, pague no Mercado Pago e seu código entra no ar sozinho pelo tempo do plano.', '/?p=divulgue');
+    $faqD = [
+        ['Como divulgo meu código do Muse?', 'Escreva seu código de 6 caracteres nesta página, escolha um plano e pague no Mercado Pago. Quando o pagamento confirma, seu código entra no ar sozinho com personagem próprio.'],
+        ['Quanto tempo meu código fica no ar?', 'Pelo tempo exato do plano escolhido (em dias ou horas, conforme o plano). Ao vencer, ele sai da lista sozinho.'],
+        ['O pagamento é seguro?', 'Sim: o pagamento é feito no checkout do Mercado Pago e a ativação é automática pela confirmação oficial do pagamento — sem comprovante por mensagem e sem ativação manual.'],
+        ['O que é o extra Fixar no topo?', 'Com o extra, seu código gira no carrossel de destaque no topo da página inicial, logo depois do código em destaque, e é visto por muito mais gente.'],
+    ];
+    $ldD = ['@context' => 'https://schema.org', '@graph' => [
+        ['@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faqD)],
+        ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Muse Códigos', 'item' => $base . '/'], ['@type' => 'ListItem', 'position' => 2, 'name' => 'Divulgue seu código do Muse', 'item' => $base . '/?p=divulgue']]],
+        ['@type' => 'WebPage', 'url' => $base . '/?p=divulgue', 'name' => 'Divulgue seu código do Muse', 'inLanguage' => 'pt-BR', 'isPartOf' => ['@type' => 'WebSite', 'name' => 'Muse Códigos', 'url' => $base . '/']],
+    ]];
+    head_html('Divulgue seu código do Muse | Muse Códigos', 'Divulgue seu código de convite do Muse: escolha o plano, pague no Mercado Pago e seu código entra no ar sozinho pelo tempo do plano.', '/?p=divulgue', '<script type="application/ld+json">' . json_encode($ldD, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>');
+    echo '<nav class="migalha" aria-label="Trilha"><a href="' . $base . '/">Início</a> &rsaquo; <span>Divulgue seu código</span></nav>';
     echo '<section class="hero"><h1>Divulgue seu código do Muse</h1><p class="sub">Seu código aparece na lista com personagem próprio, botão de copiar e votos da comunidade.</p></section>';
     echo '<section class="beneficios"><h2>Por que divulgar aqui?</h2><ul><li>Seu código na frente de quem acabou de baixar o Muse e está dentro das 48 horas.</li><li>Personagem exclusivo gerado pro seu código, botão de copiar com um clique.</li><li>Entra no ar sozinho quando o pagamento confirma e sai sozinho quando o plano vence. Sem comprovante, sem espera.</li><li>Quer aparecer ainda mais? Com o extra <strong>Fixar no topo</strong>, seu código gira no carrossel de destaque da página inicial.</li></ul></section>';
     if (isset($_GET['ok'])) echo '<p class="aviso-ok">Pagamento recebido! Assim que o Mercado Pago confirmar, seu código entra no ar sozinho.</p>';
@@ -203,6 +225,9 @@ if ($p === 'divulgue') {
         . '<p class="total-linha">Total: <strong id="totalValor">escolha um plano</strong></p>'
         . '<button class="btn-divulgue" type="submit">DIVULGAR LINK AGORA</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p>'
         . '<script>(function(){var radios=document.querySelectorAll("input[name=plano]"),pin=document.getElementById("fixarTopo"),tot=document.getElementById("totalValor");function fmt(v){return "R$ "+v.toFixed(2).replace(".",",");}function upd(){var p=0;radios.forEach(function(r){if(r.checked)p=parseFloat(r.dataset.price||"0");});if(!p){tot.textContent="escolha um plano";return;}var t=p+(pin&&pin.checked?parseFloat(pin.dataset.pin||"0"):0);tot.textContent=fmt(t)+(pin&&pin.checked?" (plano + fixar no topo)":"");}radios.forEach(function(r){r.addEventListener("change",upd);});if(pin)pin.addEventListener("change",upd);upd();})();</script></form>';
+    echo '<section class="faq"><h2>Dúvidas frequentes</h2>';
+    foreach ($faqD as $f) echo '<details class="faq-item"><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>';
+    echo '</section>';
     foot_html(); exit;
 }
 
@@ -246,11 +271,11 @@ if (isset($guias[$p])) {
     $faqPares = $faqsGuia[$p] ?? [['Os códigos do Muse funcionam depois de 48 horas?', 'Não. Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.']];
     $faqLd = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faqPares)];
     $crumb = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Muse Códigos', 'item' => $base . '/'], ['@type' => 'ListItem', 'position' => 2, 'name' => $t, 'item' => $base . '/?p=' . $p]]];
-    $art = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $t, 'description' => $d, 'inLanguage' => 'pt-BR', 'mainEntityOfPage' => $base . '/?p=' . $p, 'publisher' => ['@type' => 'Organization', 'name' => 'Muse Códigos', 'url' => $base . '/']];
+    $art = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $t, 'description' => $d, 'inLanguage' => 'pt-BR', 'mainEntityOfPage' => $base . '/?p=' . $p, 'image' => ['@type' => 'ImageObject', 'url' => $base . '/assets/logo.webp', 'width' => 1200, 'height' => 630], 'datePublished' => '2026-12-23', 'dateModified' => date('Y-m-d'), 'author' => ['@type' => 'Organization', 'name' => 'Muse Códigos', 'url' => $base . '/'], 'publisher' => ['@type' => 'Organization', 'name' => 'Muse Códigos', 'url' => $base . '/', 'logo' => ['@type' => 'ImageObject', 'url' => $base . '/assets/logo.webp', 'width' => 1200, 'height' => 630]]];
     head_html($t . ' | Muse Códigos', $d, '/?p=' . $p, '<script type="application/ld+json">' . json_encode($faqLd, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($crumb, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($art, JSON_UNESCAPED_UNICODE) . '</script>');
     $faqHtml = '<h2>Perguntas frequentes</h2>';
     foreach ($faqPares as $f) $faqHtml .= '<details class="faq-item"><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>';
-    echo '<article class="guia"><h1>' . h($t) . '</h1>' . $bodyHtml . $faqHtml . '</article>';
+    echo '<nav class="migalha" aria-label="Trilha"><a href="' . $base . '/">Início</a> &rsaquo; <span>' . h($t) . '</span></nav><article class="guia"><h1>' . h($t) . '</h1>' . $bodyHtml . $faqHtml . '</article>';
     foot_html(); exit;
 }
 

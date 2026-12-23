@@ -214,7 +214,7 @@ function char_file_for(string $code, int $variant = 0, string $stored = ''): str
 }
 function char_img(string $code, int $variant = 0, int $size = 84, string $stored = ''): string {
     $file = char_file_for($code, $variant, $stored);
-    return '<img src="' . site_url() . '/assets/personagens/' . $file . '" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse" loading="lazy" decoding="async" class="personagem-img">';
+    return '<img src="' . site_url() . '/assets/personagens/' . $file . '" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse do código de convite ' . h(strtoupper(trim($code))) . '" loading="lazy" decoding="async" class="personagem-img">';
 }
 function char_img_row(array $c, int $size = 84): string {
     return char_img((string)$c['code'], (int)($c['char_variant'] ?? 0), $size, (string)($c['char_file'] ?? ''));
@@ -252,7 +252,8 @@ function pinned_codes(): array {
 }
 function char_destaque_img(int $size = 120): string {
     // Destaque do dono: foto oficial de referencia do bonequinho do Muse.
-    return '<img src="' . site_url() . '/assets/personagens/personagem-destaque.jpg" width="' . $size . '" height="' . $size . '" alt="Bonequinho do Muse" loading="eager" decoding="async" class="personagem-img destaque-img">';
+    $hgt = (int)round($size * 840 / 752);
+    return '<img src="' . site_url() . '/assets/personagens/personagem-destaque.jpg" width="' . $size . '" height="' . $hgt . '" alt="Bonequinho do Muse segurando um cupom dourado — código em destaque" loading="eager" fetchpriority="high" decoding="async" class="personagem-img destaque-img">';
 }
 // Compatibilidade: chamadas antigas a char_svg nunca mais retornam SVG
 // generico — devolvem a imagem real do bonequinho.
