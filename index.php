@@ -1,21 +1,32 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
-session_start();
 $p = $_GET['p'] ?? 'home';
+// Sessao so onde precisa (admin e envios POST): pagina publica sem sessao
+// nao manda cookie nem Cache-Control no-store, entao a CDN consegue
+// guardar a pagina por 2 min e o celular carrega bem mais rapido.
+$needsSession = str_starts_with($p, 'admin') || $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($needsSession) session_start();
+else header('Cache-Control: public, max-age=120, stale-while-revalidate=600');
 $base = site_url();
 $name = cfg()['site_name'];
 
-function head_html(string $title, string $desc, string $path, string $extra = ''): void {
+function head_html(string $title, string $desc, string $path, string $extra = '', bool $noindex = false): void {
     global $base, $name;
     $url = $base . $path;
     $gsc = cfg()['gsc_verification'];
     echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . h($title) . '</title><meta name="description" content="' . h($desc) . '">';
-    echo '<link rel="canonical" href="' . h($url) . '"><meta property="og:title" content="' . h($title) . '"><meta property="og:description" content="' . h($desc) . '"><meta property="og:type" content="website"><meta property="og:url" content="' . h($url) . '"><meta property="og:image" content="' . $base . '/assets/logo.webp">';
+    if ($noindex) echo '<meta name="robots" content="noindex, nofollow">';
+    echo '<meta name="theme-color" content="#57b6f0">';
+    if (!$noindex) echo '<link rel="canonical" href="' . h($url) . '">';
+    echo '<meta property="og:title" content="' . h($title) . '"><meta property="og:description" content="' . h($desc) . '"><meta property="og:type" content="website">';
+    if (!$noindex) echo '<meta property="og:url" content="' . h($url) . '">';
+    echo '<meta property="og:image" content="' . $base . '/assets/logo.webp"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Muse Códigos">';
+    echo '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . h($title) . '"><meta name="twitter:description" content="' . h($desc) . '"><meta name="twitter:image" content="' . $base . '/assets/logo.webp">';
     if ($gsc !== '') echo $gsc;
     echo '<link rel="icon" href="' . $base . '/assets/logo-empilhada.webp"><link rel="stylesheet" href="' . $base . '/assets/style.css">' . $extra . '</head><body>';
-    echo '<header class="topo"><a href="' . $base . '/"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos" width="220" height="64" class="logo"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
+    echo '<header class="topo"><a href="' . $base . '/"><img src="' . $base . '/assets/logo.webp" alt="Muse Códigos" width="220" height="64" class="logo" fetchpriority="high" decoding="async"></a><nav><a href="' . $base . '/?p=divulgue" class="btn-nav">Divulgue seu código</a></nav></header><main>';
 }
 function foot_html(): void {
     global $base;
@@ -58,7 +69,8 @@ if ($p === 'home') {
         ['Quantos tokens eu ganho?', 'O prêmio depende da oferta atual de cada conta no Muse — por isso nenhum valor fixo é prometido aqui. Confira a oferta na sua conta ao resgatar.'],
     ];
     $ld = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faq)];
-    head_html('Código Muse: códigos de convite do Muse funcionando | Muse Códigos', 'Pegue um código de convite do Muse que está funcionando, copie com um clique e ganhe tokens. Veja a regra das 48 horas e como resgatar no app ou em muse.ai.', '/', '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE) . '</script>');
+    $ws = ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'Muse Códigos', 'url' => $base . '/', 'inLanguage' => 'pt-BR', 'description' => 'Códigos de convite do Muse funcionando, compartilhados pela comunidade, com a regra das 48 horas explicada.'];
+    head_html('Código Muse: códigos de convite do Muse funcionando | Muse Códigos', 'Pegue um código de convite do Muse que está funcionando, copie com um clique e ganhe tokens. Veja a regra das 48 horas e como resgatar no app ou em muse.ai.', '/', '<script type="application/ld+json">' . json_encode($ld, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($ws, JSON_UNESCAPED_UNICODE) . '</script>');
     echo '<section class="hero"><h1>Ganhe 1 bilhão de tokens agora!</h1><p class="sub">Pegue um <strong>código de convite do Muse</strong>, copie com um clique e resgate no app. Simples assim.</p></section>';
     echo '<section class="destaque"><div class="destaque-personagem">' . char_svg('DESTAQUE' . featured_code(), 120) . '</div><div class="destaque-info"><span class="selo-dourado">Código em destaque</span><div class="codigo-destaque">' . h(featured_code()) . '</div><button class="btn-copiar grande" onclick="copiar(this,\'' . h(featured_code()) . '\')">Copiar código</button></div></section>';
     echo '<div class="cta-divulgue"><a class="btn-divulgue" href="' . $base . '/?p=divulgue">Divulgue seu link aqui</a><p>Tem um código sobrando? Coloque ele na lista e ajude mais gente a ganhar tokens.</p></div>';
@@ -70,6 +82,7 @@ if ($p === 'home') {
         . '<a class="card-guia" href="' . $base . '/?p=guia-como-usar"><h3>Como usar seu código no Muse</h3><p>Passo a passo no app e em muse.ai.</p></a>'
         . '<a class="card-guia" href="' . $base . '/?p=guia-48-horas"><h3>Código do Muse não funciona?</h3><p>Veja a regra das 48 horas e o que fazer.</p></a>'
         . '<a class="card-guia" href="' . $base . '/?p=guia-como-conseguir"><h3>Como conseguir um código do Muse</h3><p>Onde achar códigos e como divulgar o seu.</p></a></div></section>';
+    echo '<section class="valor"><h2>Como ganhar tokens no Muse com um código de convite</h2><p>Quem acabou de baixar o Muse pode ganhar tokens resgatando um <strong>código de convite</strong> de quem já usa o app. O passo é simples: copie um código da lista acima, abra o Muse e resgate em <strong>Configurações &gt; Resgatar código de convite</strong> (no app) ou em <strong>muse.ai &gt; Configurações &gt; Geral &gt; Uso &gt; Resgatar código</strong>. O detalhe que decide tudo é o tempo: o resgate só é aceito nas <strong>primeiras 48 horas</strong> depois de baixar o Muse. Passou disso, nenhum código funciona naquela conta — por isso a lista mostra os votos de “Funcionando” em cada código, pra você ir direto num código vivo e não perder a janela. O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo: confira a oferta da sua conta no momento do resgate. Quem já usa o Muse também ganha ao convidar: divulgue o seu código na página Divulgue e ele fica no ar com personagem próprio pelo tempo do plano.</p></section>';
     echo '<section class="faq"><h2>Dúvidas frequentes</h2>';
     foreach ($faq as $f) echo '<details class="faq-item"><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>';
     echo '</section>';
@@ -105,7 +118,10 @@ if ($p === 'divulgue') {
     if ($msg !== '') echo '<p class="aviso-erro">' . h($msg) . '</p>';
     echo '<form method="post" class="form-divulgue"><label>Seu código de convite<input name="codigo" maxlength="6" required placeholder="Ex.: ABC123" style="text-transform:uppercase"></label><h2>Escolha o plano</h2><div class="grade">';
     foreach ($plans as $pl) {
-        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong><span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
+        $durTxt = plan_label($pl) . ' no ar';
+        // nome do plano ja costuma trazer a duracao ("1 dia no ar"): nao repetir
+        $spanDur = ($pl['name'] !== $durTxt) ? '<span>' . h($durTxt) . '</span>' : '';
+        echo '<label class="card-plano"><input type="radio" name="plano" value="' . (int)$pl['id'] . '" required><strong>' . h($pl['name']) . '</strong>' . $spanDur . '<span class="preco">R$ ' . number_format((float)$pl['price'], 2, ',', '.') . '</span></label>';
     }
     echo '</div><button class="btn-divulgue" type="submit">Pagar no Mercado Pago e divulgar</button><p class="mini">Pagamento seguro pelo Mercado Pago. A confirmação é automática: pagou, confirmou, entrou no ar.</p></form>';
     foot_html(); exit;
@@ -115,22 +131,47 @@ if ($p === 'divulgue') {
 $guias = [
     'guia-como-usar' => [
         'Como usar seu código no Muse — passo a passo', 'Aprenda como usar seu código de convite do Muse: no app, Configurações > Resgatar código de convite; em muse.ai, Configurações > Geral > Uso > Resgatar código.',
-        '<p>Você pegou um código de convite do Muse? Resgatar leva menos de um minuto:</p><h2>No app do Muse</h2><ol><li>Abra o app e toque em <strong>Configurações</strong>.</li><li>Toque em <strong>Resgatar código de convite</strong>.</li><li>Digite o código de 6 caracteres e confirme.</li></ol><h2>Em muse.ai (no navegador)</h2><ol><li>Entre em muse.ai com a sua conta.</li><li>Abra <strong>Configurações &gt; Geral &gt; Uso</strong>.</li><li>Use a opção <strong>Resgatar código</strong>, digite o código e confirme.</li></ol><h2>Não funcionou?</h2><p>O motivo mais comum é a regra das 48 horas: o código só funciona pra quem baixou o Muse nas últimas 48 horas. Veja o <a href="?p=guia-48-horas">guia da regra das 48 horas</a>. O prêmio em tokens depende da oferta atual de cada conta.</p>',
+        '<p>Você pegou um código de convite do Muse? Resgatar leva menos de um minuto:</p><h2>No app do Muse</h2><ol><li>Abra o app e toque em <strong>Configurações</strong>.</li><li>Toque em <strong>Resgatar código de convite</strong>.</li><li>Digite o código de 6 caracteres e confirme.</li></ol><h2>Em muse.ai (no navegador)</h2><ol><li>Entre em muse.ai com a sua conta.</li><li>Abra <strong>Configurações &gt; Geral &gt; Uso</strong>.</li><li>Use a opção <strong>Resgatar código</strong>, digite o código e confirme.</li></ol><h2>Não funcionou?</h2><p>O motivo mais comum é a regra das 48 horas: o código só funciona pra quem baixou o Muse nas últimas 48 horas. Veja o <a href="?p=guia-48-horas">guia da regra das 48 horas</a>. O prêmio em tokens depende da oferta atual de cada conta.</p><h2>Erros comuns ao digitar o código</h2><p>Use sempre o botão <strong>Copiar código</strong> da lista em vez de digitar: a troca mais comum é confundir a letra O com o número 0 e a letra I com o número 1. Confira também se não entrou espaço no começo ou no fim do código. Se o app recusar um código que você copiou certo e você instalou o Muse há menos de 48 horas, o código provavelmente esgotou o limite de resgates (cerca de 20 a 30 por código): volte à <a href="./#lista">lista</a>, escolha outro com votos recentes de “Funcionando” e tente de novo na hora — cada minuto conta dentro da janela das 48 horas.</p>',
     ],
     'guia-48-horas' => [
         'Código do Muse não funciona? Veja a regra das 48 horas', 'Seu código do Muse não funciona? Entenda a regra das 48 horas, o limite de resgates de cada código e o que fazer quando um código falha.',
-        '<p>Se um código de convite do Muse não funcionou, quase sempre é um destes motivos:</p><h2>1. A regra das 48 horas</h2><p><strong>Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.</strong> Passou desse prazo desde a instalação, o resgate é recusado — não é erro do código, é a regra do programa.</p><h2>2. O código esgotou</h2><p>Cada código tem limite de cerca de 20 a 30 resgates. Esgotou, ele para de funcionar. Na <a href="./#lista">lista da página inicial</a>, os visitantes votam “Funcionando / Não está funcionando” pra você escolher um código vivo.</p><h2>3. Caractere trocado</h2><p>Confira letra O e número 0: são parecidos e são a troca mais comum. Copie o código com o botão de copiar em vez de digitar.</p><h2>O que fazer</h2><p>Tente outro código da lista, vote no que falhou pra ajudar a próxima pessoa e, se você instalou o Muse agora, resgate o quanto antes — o relógio das 48 horas já está correndo.</p>',
+        '<p>Se um código de convite do Muse não funcionou, quase sempre é um destes motivos:</p><h2>1. A regra das 48 horas</h2><p><strong>Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.</strong> Passou desse prazo desde a instalação, o resgate é recusado — não é erro do código, é a regra do programa.</p><h2>2. O código esgotou</h2><p>Cada código tem limite de cerca de 20 a 30 resgates. Esgotou, ele para de funcionar. Na <a href="./#lista">lista da página inicial</a>, os visitantes votam “Funcionando / Não está funcionando” pra você escolher um código vivo.</p><h2>3. Caractere trocado</h2><p>Confira letra O e número 0: são parecidos e são a troca mais comum. Copie o código com o botão de copiar em vez de digitar.</p><h2>O que fazer</h2><p>Tente outro código da lista, vote no que falhou pra ajudar a próxima pessoa e, se você instalou o Muse agora, resgate o quanto antes — o relógio das 48 horas já está correndo.</p><h2>Perguntas rápidas sobre a regra das 48 horas</h2><p><strong>As 48 horas contam da instalação ou da criação da conta?</strong> Da instalação do Muse no aparelho: baixou há mais de 48 horas, o resgate de código de convite é recusado naquela conta. <strong>Desinstalar e instalar de novo reinicia o prazo?</strong> Não prometa esse atalho: a regra olha a conta e a primeira instalação, então trate o prazo como único. <strong>Um código pode voltar a funcionar?</strong> Código esgotado não volta; quem divulga precisa de um código novo. Por isso a lista da inicial é viva: votos de “Não está funcionando” tiram códigos mortos do caminho de quem ainda está dentro do prazo.</p>',
     ],
     'guia-como-conseguir' => [
         'Como conseguir um código do Muse', 'Como conseguir um código de convite do Muse: pegue um código funcionando na lista, entenda as 48 horas e divulgue o seu código pra ganhar também.',
-        '<p>Conseguir um código do Muse é fácil — o segredo é o tempo:</p><h2>1. Pegue um código que está funcionando</h2><p>Na <a href="./#lista">página inicial</a> tem uma lista de códigos compartilhados pela comunidade, com votos de “Funcionando” em cada um. Copie com um clique.</p><h2>2. Resgate dentro das 48 horas</h2><p>O código só funciona pra quem baixou o Muse nas últimas 48 horas. Instalou agora? Resgate já: no app, Configurações &gt; Resgatar código de convite; em muse.ai, Configurações &gt; Geral &gt; Uso &gt; Resgatar código. Veja o <a href="?p=guia-como-usar">passo a passo completo</a>.</p><h2>3. Divulgue o seu código também</h2><p>Depois de entrar, você também tem um código pra compartilhar. Na página <a href="?p=divulgue">Divulgue seu código</a>, ele ganha personagem próprio e fica no ar pelo tempo do plano escolhido, com pagamento automático pelo Mercado Pago.</p><p class="mini">O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido.</p>',
+        '<p>Conseguir um código do Muse é fácil — o segredo é o tempo:</p><h2>1. Pegue um código que está funcionando</h2><p>Na <a href="./#lista">página inicial</a> tem uma lista de códigos compartilhados pela comunidade, com votos de “Funcionando” em cada um. Copie com um clique.</p><h2>2. Resgate dentro das 48 horas</h2><p>O código só funciona pra quem baixou o Muse nas últimas 48 horas. Instalou agora? Resgate já: no app, Configurações &gt; Resgatar código de convite; em muse.ai, Configurações &gt; Geral &gt; Uso &gt; Resgatar código. Veja o <a href="?p=guia-como-usar">passo a passo completo</a>.</p><h2>3. Divulgue o seu código também</h2><p>Depois de entrar, você também tem um código pra compartilhar. Na página <a href="?p=divulgue">Divulgue seu código</a>, ele ganha personagem próprio e fica no ar pelo tempo do plano escolhido, com pagamento automático pelo Mercado Pago.</p><h2>Onde mais aparecem códigos do Muse?</h2><p>Códigos de convite circulam em vídeos, posts e comentários de quem já usa o Muse — mas código solto em rede social costuma esgotar em minutos e ninguém avisa quando morre. A vantagem de pegar na lista da inicial é o voto da comunidade em cada código: você vê na hora quais estão funcionando e quais já falharam pra outras pessoas, sem testar um por um enquanto sua janela de 48 horas passa. Achou um código aqui e ele funcionou? Vote “Funcionando” — é esse voto que mantém a lista útil pra próxima pessoa que acabou de baixar o Muse e quer ganhar tokens.</p><p class="mini">O prêmio em tokens depende da oferta atual de cada conta, sem valor fixo prometido.</p>',
     ],
 ];
 if (isset($guias[$p])) {
     [$t, $d, $bodyHtml] = $guias[$p];
-    $faqLd = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => [['@type' => 'Question', 'name' => 'Os códigos do Muse funcionam depois de 48 horas?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Não. Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.']], ['@type' => 'Question', 'name' => 'Onde resgato o código do Muse?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'No app: Configurações > Resgatar código de convite. Em muse.ai: Configurações > Geral > Uso > Resgatar código.']]]];
-    head_html($t . ' | Muse Códigos', $d, '/?p=' . $p, '<script type="application/ld+json">' . json_encode($faqLd, JSON_UNESCAPED_UNICODE) . '</script>');
-    echo '<article class="guia"><h1>' . h($t) . '</h1>' . $bodyHtml . '</article>';
+    // FAQ proprio de cada guia (nada de FAQ generico repetido nas 3 paginas):
+    // cada pergunta responde a busca real daquele guia.
+    $faqsGuia = [
+        'guia-como-usar' => [
+            ['Onde fica "Resgatar código de convite" no app do Muse?', 'No app do Muse, abra Configurações e toque em "Resgatar código de convite". Digite o código de 6 caracteres e confirme.'],
+            ['Como resgatar o código em muse.ai?', 'Entre em muse.ai, abra Configurações > Geral > Uso e use a opção "Resgatar código". Digite o código e confirme.'],
+            ['Digitei o código certo e mesmo assim não funcionou. Por quê?', 'Os motivos mais comuns: passou das 48 horas desde a instalação do Muse, o código esgotou o limite de cerca de 20 a 30 resgates, ou houve troca de caractere (letra O por número 0). Copie o código com o botão de copiar e, se ele esgotou, tente outro da lista.'],
+        ],
+        'guia-48-horas' => [
+            ['Por que meu código do Muse não funciona?', 'Na maioria dos casos é a regra das 48 horas: o código só funciona pra quem baixou o Muse nas últimas 48 horas. Também pode ser código esgotado (limite de cerca de 20 a 30 resgates) ou caractere trocado ao digitar.'],
+            ['As 48 horas contam da instalação ou da criação da conta?', 'Da instalação do Muse no aparelho. Baixou há mais de 48 horas, o resgate de código de convite é recusado naquela conta.'],
+            ['Desinstalar e instalar o Muse de novo reinicia o prazo das 48 horas?', 'Não conte com esse atalho: a regra olha a conta e a primeira instalação, então trate o prazo como único e resgate o quanto antes.'],
+            ['Um código esgotado pode voltar a funcionar?', 'Não. Código esgotado não volta; quem divulga precisa de um código novo. Por isso a lista da página inicial mostra os votos de "Funcionando" em cada código.'],
+        ],
+        'guia-como-conseguir' => [
+            ['Como conseguir um código de convite do Muse?', 'Pegue um código funcionando na lista da página inicial do Muse Códigos, copie com um clique e resgate no app (Configurações > Resgatar código de convite) ou em muse.ai (Configurações > Geral > Uso > Resgatar código), dentro das 48 horas da instalação.'],
+            ['Código de convite do Muse é de graça?', 'Sim: os códigos da lista são compartilhados pela comunidade e resgatar não custa nada. O prêmio em tokens depende da oferta atual de cada conta.'],
+            ['Como divulgar meu código do Muse?', 'Na página Divulgue seu código, escolha o plano e pague no Mercado Pago: seu código entra no ar sozinho com personagem próprio e fica na lista pelo tempo do plano.'],
+        ],
+    ];
+    $faqPares = $faqsGuia[$p] ?? [['Os códigos do Muse funcionam depois de 48 horas?', 'Não. Os códigos só funcionam pra quem baixou o Muse nas últimas 48 horas.']];
+    $faqLd = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $faqPares)];
+    $crumb = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Muse Códigos', 'item' => $base . '/'], ['@type' => 'ListItem', 'position' => 2, 'name' => $t, 'item' => $base . '/?p=' . $p]]];
+    $art = ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $t, 'description' => $d, 'inLanguage' => 'pt-BR', 'mainEntityOfPage' => $base . '/?p=' . $p, 'publisher' => ['@type' => 'Organization', 'name' => 'Muse Códigos', 'url' => $base . '/']];
+    head_html($t . ' | Muse Códigos', $d, '/?p=' . $p, '<script type="application/ld+json">' . json_encode($faqLd, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($crumb, JSON_UNESCAPED_UNICODE) . '</script><script type="application/ld+json">' . json_encode($art, JSON_UNESCAPED_UNICODE) . '</script>');
+    $faqHtml = '<h2>Perguntas frequentes</h2>';
+    foreach ($faqPares as $f) $faqHtml .= '<details class="faq-item"><summary>' . h($f[0]) . '</summary><p>' . h($f[1]) . '</p></details>';
+    echo '<article class="guia"><h1>' . h($t) . '</h1>' . $bodyHtml . $faqHtml . '</article>';
     foot_html(); exit;
 }
 
@@ -151,12 +192,12 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
                 set_setting('owner_pass_hash', password_hash($pw, PASSWORD_DEFAULT));
                 $rec = strtoupper(bin2hex(random_bytes(4))) . '-' . strtoupper(bin2hex(random_bytes(4)));
                 set_setting('recovery_hash', hash('sha256', $rec));
-                head_html('Admin criado | Muse Códigos', 'Área administrativa do Muse Códigos.', '/?p=admin');
+                head_html('Admin criado | Muse Códigos', 'Área administrativa do Muse Códigos.', '/?p=admin', '', true);
                 echo '<section class="admin-box"><h1>Senha criada!</h1><p>Guarde seu código de recuperação (ele aparece só agora):</p><div class="codigo-destaque">' . h($rec) . '</div><p>Com ele você redefine a senha na própria tela, sem depender de e-mail.</p><a class="btn-divulgue" href="?p=admin">Entrar no admin</a></section>';
                 foot_html(); exit;
             }
         }
-        head_html('Criar senha do dono | Muse Códigos', 'Criação da senha do dono do Muse Códigos.', '/?p=admin-setup');
+        head_html('Criar senha do dono | Muse Códigos', 'Criação da senha do dono do Muse Códigos.', '/?p=admin-setup', '', true);
         echo '<section class="admin-box"><h1>Criar a senha do dono</h1>' . ($err ? '<p class="aviso-erro">' . h($err) . '</p>' : '') . '<form method="post"><label>E-mail do dono<input type="email" name="email" required></label><label>Nova senha<input type="password" name="senha" required minlength="8"></label><button class="btn-divulgue" type="submit">Criar senha e entrar</button></form></section>';
         foot_html(); exit;
     }
@@ -172,7 +213,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
                 header('Location: ?p=admin'); exit;
             }
         }
-        head_html('Recuperar senha | Muse Códigos', 'Recuperação de senha do dono do Muse Códigos.', '/?p=admin-recover');
+        head_html('Recuperar senha | Muse Códigos', 'Recuperação de senha do dono do Muse Códigos.', '/?p=admin-recover', '', true);
         echo '<section class="admin-box"><h1>Redefinir senha</h1>' . ($err ? '<p class="aviso-erro">' . h($err) . '</p>' : '') . '<form method="post"><label>Código de recuperação<input name="codigo" required></label><label>Nova senha<input type="password" name="senha" required minlength="8"></label><button class="btn-divulgue" type="submit">Redefinir senha</button></form></section>';
         foot_html(); exit;
     }
@@ -189,7 +230,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
                 login_fail(); $err = 'E-mail ou senha incorretos.';
             }
         }
-        head_html('Entrar no admin | Muse Códigos', 'Área administrativa do Muse Códigos, só do dono.', '/?p=admin');
+        head_html('Entrar no admin | Muse Códigos', 'Área administrativa do Muse Códigos, só do dono.', '/?p=admin', '', true);
         echo '<section class="admin-box"><h1>Admin — só do dono</h1>' . ($err ? '<p class="aviso-erro">' . h($err) . '</p>' : '') . '<form method="post"><label>E-mail<input type="email" name="email" required></label><label>Senha<input type="password" name="senha" required></label><button class="btn-divulgue" type="submit">Entrar</button></form><p><a href="?p=admin-recover">Esqueci a senha — usar código de recuperação</a></p></section>';
         foot_html(); exit;
     }
@@ -214,7 +255,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     $ativos = db()->query("SELECT * FROM codes WHERE status='active' ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
     $outros = db()->query("SELECT * FROM codes WHERE status!='active' ORDER BY id DESC LIMIT 60")->fetchAll(PDO::FETCH_ASSOC);
     $recebido = (float)db()->query("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status='approved'")->fetchColumn();
-    head_html('Admin | Muse Códigos', 'Área administrativa do Muse Códigos.', '/?p=admin');
+    head_html('Admin | Muse Códigos', 'Área administrativa do Muse Códigos.', '/?p=admin', '', true);
     echo '<section class="admin-box largo"><div class="admin-topo"><h1>Admin do Muse Códigos</h1><a href="?p=admin&sair=1">Sair</a></div>';
     echo '<p>Recebido (pagamentos confirmados): <strong>R$ ' . number_format($recebido, 2, ',', '.') . '</strong></p>';
     echo '<h2>Código de destaque do dono</h2><form method="post"><input type="hidden" name="act" value="featured"><input name="featured" value="' . h(featured_code()) . '" maxlength="6" style="text-transform:uppercase"> <button type="submit">Salvar destaque</button></form>';
@@ -233,6 +274,6 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
 
 // ---------- 404 ----------
 http_response_code(404);
-head_html('Página não encontrada | Muse Códigos', 'Página não encontrada no Muse Códigos.', '/404');
+head_html('Página não encontrada | Muse Códigos', 'Página não encontrada no Muse Códigos.', '/404', '', true);
 echo '<section class="hero"><h1>Página não encontrada</h1><p class="sub">Essa página não existe. Volte pra <a href="' . $base . '/">página inicial</a> e pegue um código funcionando.</p></section>';
 foot_html();

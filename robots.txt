@@ -1,12 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /?p=admin
+Disallow: /?p=admin-setup
+Disallow: /?p=admin-recover
 Disallow: /data/
 Disallow: /config.php
 
 Sitemap: https://seasoned-cornflowerblue-opossum-11.hostingersite.com/sitemap.xml
-
-
-
-
-

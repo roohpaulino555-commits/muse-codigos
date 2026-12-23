@@ -2,10 +2,22 @@ RewriteEngine On
 # HTTPS forcado
 RewriteCond %{HTTPS} off
 RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-# sitemap amigavel
+# sitemap e robots gerados pelo site (robots dinamico evita o padrao da hospedagem que bloqueia o Googlebot)
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
+RewriteRule ^robots\.txt$ robots.php [L]
 # bloquear arquivos internos
 <FilesMatch "^(config\.php|config\.example\.php|lib\.php)$">
   Require all denied
 </FilesMatch>
 Options -Indexes
+# cache longo pros arquivos estaticos (velocidade no celular)
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript
+</IfModule>
