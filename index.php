@@ -6,7 +6,7 @@ $p = $_GET['p'] ?? 'home';
 // nao manda cookie nem Cache-Control no-store, entao a CDN consegue
 // guardar a pagina por 2 min e o celular carrega bem mais rapido.
 $needsSession = str_starts_with($p, 'admin') || $_SERVER['REQUEST_METHOD'] === 'POST';
-if ($needsSession) session_start();
+if ($needsSession) { if (str_starts_with($p, 'admin')) { session_set_cookie_params(['lifetime' => 30 * 86400, 'path' => '/', 'secure' => str_starts_with(site_url(), 'https://'), 'httponly' => true, 'samesite' => 'Lax']); } session_start(); }
 else header('Cache-Control: public, max-age=120, stale-while-revalidate=600');
 $base = site_url();
 $name = cfg()['site_name'];
@@ -284,6 +284,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     $ownerEmail = cfg()['owner_email'];
     $hasPass = setting('owner_pass_hash') !== '';
     $logged = !empty($_SESSION['owner']) && $_SESSION['owner'] === $ownerEmail;
+    if (!$logged && $p === 'admin' && !isset($_GET['sair']) && admin_remember_check()) { $_SESSION['owner'] = $ownerEmail; $logged = true; }
 
     if ($p === 'admin-setup') {
         if ($hasPass) { header('Location: ?p=admin'); exit; }
@@ -314,6 +315,7 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
             else {
                 set_setting('owner_pass_hash', password_hash($pw, PASSWORD_DEFAULT));
                 set_setting('recovery_hash', hash('sha256', strtoupper(bin2hex(random_bytes(8)))));
+                admin_remember_revoke_all();
                 header('Location: ?p=admin'); exit;
             }
         }
@@ -323,14 +325,14 @@ if ($p === 'admin' || $p === 'admin-setup' || $p === 'admin-recover') {
     }
     // p=admin
     if (!$hasPass) { header('Location: ?p=admin-setup'); exit; }
-    if (isset($_GET['sair'])) { unset($_SESSION['owner']); header('Location: ?p=admin'); exit; }
+    if (isset($_GET['sair'])) { unset($_SESSION['owner']); admin_remember_destroy(); header('Location: ?p=admin'); exit; }
     if (!$logged) {
         $err = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (login_locked()) $err = 'Muitas tentativas erradas. Tente de novo em 15 minutos.';
             else {
                 $email = trim($_POST['email'] ?? ''); $pw = $_POST['senha'] ?? '';
-                if ($email === $ownerEmail && password_verify($pw, setting('owner_pass_hash'))) { $_SESSION['owner'] = $ownerEmail; login_ok_reset(); header('Location: ?p=admin'); exit; }
+                if ($email === $ownerEmail && password_verify($pw, setting('owner_pass_hash'))) { $_SESSION['owner'] = $ownerEmail; login_ok_reset(); admin_remember_create(); header('Location: ?p=admin'); exit; }
                 login_fail(); $err = 'E-mail ou senha incorretos.';
             }
         }
