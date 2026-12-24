@@ -318,7 +318,8 @@ function mp_create_pix(array $plan, string $codeText, bool $pinTop, string $paye
         'payer' => ['email' => $payerEmail, 'first_name' => 'Cliente'],
         'transactions' => ['payments' => [[
             'amount' => $totalStr,
-            'payment_method' => ['id' => 'pix', 'type' => 'bank_transfer', 'expiration_time' => 'PT30M'],
+            'payment_method' => ['id' => 'pix', 'type' => 'bank_transfer'],
+        'expiration_time' => 'PT30M',
         ]]],
     ];
     $ch = curl_init('https://api.mercadopago.com/v1/orders');
